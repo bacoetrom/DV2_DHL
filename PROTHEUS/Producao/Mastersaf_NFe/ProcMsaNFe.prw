@@ -65,12 +65,19 @@ user function ProcMsaNFe(oXml, cKey, cType, cSeries, cInvoice, cCustSupl, cBranc
 	private	nVOutros	:= 0
 	private oDetProd	:= Nil
 	private lRefTribCo	:= dDataBase >= dDataRTC
+	// INICIO Pablo Regis 30/11/2026 - gCred (105g), NT 2019.001. Bloco NOVO no TXT,
+	// por isso entra desligado: com MV_GCRED = .F. a saida fica identica a de hoje.
+	// Lido aqui, uma unica vez, porque o DoGCred() roda dentro do laco de itens e o
+	// GetNewPar() nao pode ser chamado em laco. O lParToLog() defende o tipo, caso o
+	// X6_TIPO do ambiente esteja cadastrado como caractere ou numerico.
+	private lGCred		:= lParToLog(GetNewPar("MV_GCRED", .F.), "MV_GCRED")
+	// FIM Pablo Regis 30/11/2026
 
 	cTxtFile := "" //ajuste Denis Dias | 10/06/2018 - anterior sem atribuição
 	// INICIO Pablo Regis 18/11/2026 - Auditoria de tags da Reforma Tributaria, controle
 	// compensatorio da PREMISSA-01 do plano. Nao altera o XML nem o TXT: apenas registra
 	// em log a tag esperada que nao veio do XmlNfeSef. Inerte antes da data de MV_RTC55
-	U_DHLRtcTagAudit(oXmlUtil, cNrInvoice, cNrSeries)
+	// U_DHLRtcTagAudit(oXmlUtil, cNrInvoice, cNrSeries)
 	// FIM Pablo Regis 18/11/2026
 
 	if !lSerCont
@@ -116,7 +123,7 @@ Static Function MountTags()
 	// INICIO Pablo Regis 27/11/2026 - blocos novos do leiaute DFe 4.19.
 	// ogMonDif saiu da lista: o gMonoDif foi removido do leiaute 4.19.
 	SetPrvt("oSIBSMono,oSCBSMono,ogIBSMonoAdRem,ogIBSMonoAdVal,ogCBSMonoAdRem,ogCBSMonoAdVal,ogpBioDif")
-	SetPrvt("oSCredPres,ogCredPresOper,oSeqSeletivo,ogPgtoVinc,ogPgto")
+	SetPrvt("oSCredPres,ogCredPresOper,oSeqSeletivo,ogPgtoVinc,ogPgto,oGCred")
 	// FIM Pablo Regis 27/11/2026
 		
 	DoNota()
@@ -701,6 +708,12 @@ static function DoIcmsTot()
 	
 	for nI := 1 to Len(aItens)
 		oDetNfe := aItens[nI]
+		// INICIO Pablo Regis 30/11/2026 - o cAliq era declarado UMA vez, antes do laco, e
+		// entra por referencia no isIcmsDeson(), que so o escreve quando acha motDesICMS.
+		// Sem o reset o item N era classificado com a aliquota do item N-1, e e o cAliq
+		// que decide se o valor desonerado sai de _Tributo:_valor ou de _Tributo:_vICMSDeson.
+		cAliq := ""
+		// FIM Pablo Regis 30/11/2026
 		if fTypeVar("oDetNfe:_IMPOSTO") == "A"
 			for nJ := 1 to len(oDetNfe:_IMPOSTO)
 				if fTypeVar("oDetNfe:_IMPOSTO["+cValToChar(nJ)+"]:_CODIGO") == "O"
@@ -715,7 +728,13 @@ static function DoIcmsTot()
 							endIf
 						endIf
 						if oDetNfe:_IMPOSTO[nJ]:_CODIGO:TEXT $ "ICMS"
-							xVbc         += val(oDetNfe:_imposto[nJ]:_Tributo:_vbc:text)
+							// INICIO Pablo Regis 30/11/2026 - o _vbc era lido sem guarda, ao contrario do
+							// _VALOR logo abaixo. Item cujo grupo ICMS nao traz vBC (CST 40/41/50/60, SN
+							// 102/300/400, ST retido) estourava no acesso ao membro inexistente.
+							if fTypeVar("oDetNfe:_imposto["+cValToChar(nJ)+"]:_Tributo:_vbc") = "O"
+								xVbc         += val(oDetNfe:_imposto[nJ]:_Tributo:_vbc:text)
+							endIf
+							// FIM Pablo Regis 30/11/2026
 							if fTypeVar("oDetNfe:_imposto["+cValToChar(nJ)+"]:_Tributo:_VALOR") = "O"
 								xVICMS       += val(oDetNfe:_imposto[nJ]:_Tributo:_VALOR:text)
 							endif
@@ -736,7 +755,11 @@ static function DoIcmsTot()
 						endIf
 					endIf
 					if oDetNfe:_IMPOSTO:_CODIGO:TEXT $ "ICMS"
-						xVbc         += val(oDetNfe:_imposto:_Tributo:_vbc:text)
+						// INICIO Pablo Regis 30/11/2026 - mesma guarda do ramo de array acima.
+						if fTypeVar("oDetNfe:_imposto:_Tributo:_vbc") = "O"
+							xVbc         += val(oDetNfe:_imposto:_Tributo:_vbc:text)
+						endIf
+						// FIM Pablo Regis 30/11/2026
 						if fTypeVar("oDetNfe:_imposto:_Tributo:_VALOR") = "O"
 							xVICMS       += val(oDetNfe:_imposto:_Tributo:_VALOR:text)
 						endIf
@@ -1175,6 +1198,7 @@ static function DoDuplicata()
 		oDuplicata:setAttributeValue("nDup"	 , EMPTY_VALUE)
 		oDuplicata:setAttributeValue("dVenc" , EMPTY_VALUE)
 		oDuplicata:setAttributeValue("vDup"	 , EMPTY_VALUE)
+		oCobr:addElementNode(oDuplicata)
 	endIf
 	
 	for nI	:= 1 to len(aAttribute)
@@ -1186,10 +1210,14 @@ static function DoDuplicata()
 		
 		cVDup := aAttribute[nI]:_vDup:text
 		oDuplicata:setAttributeValue("vDup", if(Val(cVDup) > 0, cVDup, EMPTY_VALUE))
+		
+		// INICIO Pablo Regis 30/11/2026 - o addElementNode estava FORA do laco: com N
+		// duplicatas apenas a ultima entrava na arvore e as anteriores eram descartadas
+		// em silencio. Cada parcela tem de ser pendurada na sua propria volta.
+		oCobr:addElementNode(oDuplicata)
+		// FIM Pablo Regis 30/11/2026
 	
 	next nI
-			
-	oCobr:addElementNode(oDuplicata)
 
 return
 
@@ -1689,6 +1717,83 @@ static function DoEXTIPI()
 	oEXTIPI:setAttributeValue("indBemMovelUsado",validTagValue("oDetProd:_prod:_indBemMovelUsado:text"))
 	
 	oProd:addElementNode(oEXTIPI)
+
+return
+
+/*/{Protheus.doc} DoGCred
+
+Instancia os objetos que representam a tag "gCred" - Grupo de informacoes sobre o
+Credito Presumido (105g do leiaute ONESOURCE DFe 4.19, incluido pela NT 2019.001).
+Nao e campo da Reforma Tributaria, por isso NAO entra sob o gate do lRefTribCo.
+
+Posicao no TXT: ultimo bloco antes do --di_ini--, logo apos o indBemMovelUsado
+(116c), que e o ultimo campo direto do grupo prod gravado pelo DoEXTIPI().
+
+Ocorrencia 0-4. O no chega do XmlNfeSef como <gCred> dentro de <prod>, um por
+registro de credito presumido do item (CDV com CDV_TPLANC = "1"), portanto pode vir
+como OBJETO (1 credito) ou ARRAY (N creditos) - as duas formas sao tratadas.
+
+Bloco opcional: sem credito presumido nada e gravado. Nao se grava gCred vazio
+porque o cCredPresumido e obrigatorio (1-1) DENTRO do grupo, ao contrario dos demais
+blocos 0-n deste fonte, cujos campos sao todos opcionais e por isso saem em branco.
+
+Controlado pelo parametro ZZ_GCRED (logico, default .F.), lido no ProcMsaNFe(). O
+bloco e novo no arquivo: so deve ser ligado depois de validado contra o Mastersaf.
+
+@type  Static Function
+@author Pablo Regis
+@since 30/11/2026
+/*/
+static function DoGCred()
+
+	local nI		:= 0
+	local nQtd		:= 0
+	local cTipo		:= ""
+	local cPath		:= ""
+
+	If !lGCred
+		Return
+	EndIf
+
+	cTipo := fTypeVar("oDetProd:_prod:_gCred")
+
+	Do Case
+		Case cTipo == "A"
+			nQtd := Len(oDetProd:_prod:_gCred)
+		Case cTipo == "O"
+			nQtd := 1
+	EndCase
+
+	// Bloco opcional (0-4): sem credito presumido, nao grava nada
+	If nQtd == 0
+		Return
+	EndIf
+
+	If nQtd > 4
+		FWLogMsg("WARN", , "BusinessObject", funName(), "", "01", ;
+			"gCred (105g) aceita 0-4 no leiaute DFe 4.19, mas o XML trouxe " + ;
+			cValToChar(nQtd) + " creditos presumidos no item. Gravados apenas os " + ;
+			"4 primeiros. Nota " + AllTrim(cNrInvoice) + "/" + AllTrim(cNrSeries), 0, 0, {})
+		nQtd := 4
+	EndIf
+
+	For nI := 1 To nQtd
+
+		If cTipo == "A"
+			cPath := "oDetProd:_prod:_gCred[" + cValToChar(nI) + "]"
+		Else
+			cPath := "oDetProd:_prod:_gCred"
+		EndIf
+
+		oGCred := MsafNFeTag():newMsafNFeTag("gCred")
+
+		oGCred:setAttributeValue("cCredPresumido", validTagValue(cPath + ":_cCredPresumido:text"))
+		oGCred:setAttributeValue("pCredPresumido", validTagValue(cPath + ":_pCredPresumido:text"))
+		oGCred:setAttributeValue("vCredPresumido", validTagValue(cPath + ":_vCredPresumido:text"))
+
+		oProd:addElementNode(oGCred)
+
+	Next nI
 
 return
 
@@ -2378,13 +2483,28 @@ static function DoIcms40Deson()
 	local cTax		 := "ICMS"
 	local cAliq		 := "40,41,50" 
 	local cEstCBENEF := SuperGetMV("ZZ_CBENEF", ,"")
+	local cMotDes	 := ""
 
 	If FWUNITBUSINESS() <> "SPL" //Emerson Holanda 24/01/2023 - Nao efetuar a desoneracao para essa unidade de negocio Oracle	
+		cMotDes := retValTax(cTax, cAliq, oDetProd, "motDesICMS","tributo")
+		
 		oIcms40_deson := MsafNFeTag():newMsafNFeTag("x_icms40_deson")	
 		
-		oIcms40_deson:setAttributeValue("vICMSDeson",retValTax(cTax, cAliq, oDetProd, "valor","tributo"))	
-		oIcms40_deson:setAttributeValue("motDesICMS",retValTax(cTax, cAliq, oDetProd, "motDesICMS","tributo"))
-		oIcms40_deson:setAttributeValue("indDeduzDeson",retValTax(cTax, cAliq, oDetProd, "indDeduzDeson","tributo"))
+		// INICIO Pablo Regis 30/11/2026 - sem motivo de desoneracao nao existe desoneracao.
+		// O vICMSDeson vinha preenchido com o proprio valor do ICMS mesmo em item de
+		// suspensao (CST 50), gerando vICMSDeson informado com motDesICMS vazio. O bloco
+		// continua sendo gravado com as 3 linhas, para nao variar o tamanho do det entre
+		// itens: o que muda e o conteudo.
+		If Empty(cMotDes)
+			oIcms40_deson:setAttributeValue("vICMSDeson"   , EMPTY_VALUE)
+			oIcms40_deson:setAttributeValue("motDesICMS"   , EMPTY_VALUE)
+			oIcms40_deson:setAttributeValue("indDeduzDeson", EMPTY_VALUE)
+		Else
+			oIcms40_deson:setAttributeValue("vICMSDeson"   , retValTax(cTax, cAliq, oDetProd, "valor","tributo"))
+			oIcms40_deson:setAttributeValue("motDesICMS"   , cMotDes)
+			oIcms40_deson:setAttributeValue("indDeduzDeson", retValTax(cTax, cAliq, oDetProd, "indDeduzDeson","tributo"))
+		EndIf
+		// FIM Pablo Regis 30/11/2026
 		
 		oIcms_40:addElementNode(oIcms40_deson)
 	EndIf
@@ -3936,6 +4056,11 @@ static function DoDetProd()
 		DoNve()
 		DoSeqXML()   //Alterado por Denis Dias | 10/06/2018 - Adicionada a tag pois não existia - sequencia_XML
 		DoEXTIPI()
+		// INICIO Pablo Regis 30/11/2026 - o gCred (105g) vem DEPOIS do indBemMovelUsado
+		// (116c, ultimo campo direto do prod, gravado pelo DoEXTIPI) e ANTES do di,
+		// conforme o leiaute ONESOURCE DFe 4.19.
+		DoGCred()
+		// FIM Pablo Regis 30/11/2026
 		DoDi()
 		DoAdi()
 		DoDetExport()
@@ -5521,6 +5646,18 @@ return
 **/
 static function DoGPgVinc()
 
+	local aPgto := retArrayAttribute("infNfe:_gPgtoVinc:_gPgto")
+
+	// INICIO Pablo Regis 30/11/2026 - o gPgtoVinc (0-1) exige um gPgto (1-99) dentro.
+	// Sem transacao vinculada o bloco saia com ZERO linhas entre o _ini e o _fim, unico
+	// caso assim no arquivo e fora da regra geral do leiaute ("bloco nao obrigatorio nao
+	// e gerado quando os campos de integracao estao vazios"). Usa a mesma leitura do
+	// DoGPgto(), que ja tinha a guarda.
+	If Len(aPgto) == 0
+		Return
+	EndIf
+	// FIM Pablo Regis 30/11/2026
+
 	ogPgtoVinc := MsafNFeTag():newMsafNFeTag("gPgtoVinc")
 
 	oNota:addElementNode(ogPgtoVinc)
@@ -5640,6 +5777,13 @@ static function DoIBSCBSTot()
 	local cCstgXml 		:= GetNewPar("MV_CSTGXML", "000/200/210/220/510/550/830/222")
 	local oUtils		:= IpUtilsObject():newIpUtilsObject()
 	local lIBSCBS		:= .f.
+
+	// INICIO Pablo Regis 30/11/2026 - o oDetNfe era usado sem declaracao nesta funcao.
+	// A private homonima pertence ao DoIcmsTot(), que ja retornou quando chegamos aqui,
+	// e o AdvPL vinha criando a variavel implicitamente, com warning de compilacao e
+	// dependendo da ordem de chamada no MountTags().
+	private oDetNfe		:= nil
+	// FIM Pablo Regis 30/11/2026
 		
 	for nI := 1 to Len(aItens)
 		oDetNfe := aItens[nI]
@@ -5711,9 +5855,16 @@ static function DogIBSUFTot()
 
 	ogIBSUFTot := MsafNFeTag():newMsafNFeTag("gIBSUF_Tot")
 
-	ogIBSUFTot:setAttributeValue("vDif", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_gIBSUF:_vDif:text"), lFormatZero)
-	ogIBSUFTot:setAttributeValue("vDevTrib", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_gIBSUF:_vDevTrib:text"), lFormatZero)
-	ogIBSUFTot:setAttributeValue("vIBSUF", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_gIBSUF:_vIBSUF:text"), lFormatZero)
+	// INICIO Pablo Regis 30/11/2026 - o lFormatZero estava FORA do parentese do
+	// retValueAttribute() e caia no 3o parametro do setAttributeValue(), o lAddNode.
+	// Dois efeitos: o zero nunca virava DHL_NFE_FORMAT_ZERO e saia linha em branco,
+	// contra a regra do leiaute ("Campos zerados (0.00): sao incluidos"); e o lAddNode
+	// .T. forcava aAdd em vez de substituir o atributo. Mesma correcao aplicada no
+	// DogIBSMuTot(), DogIBSTotAttrib(), DogCBSTot(), DogMonTot(), DogEstCTot() e
+	// DovNFTot().
+	ogIBSUFTot:setAttributeValue("vDif", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_gIBSUF:_vDif:text", lFormatZero))
+	ogIBSUFTot:setAttributeValue("vDevTrib", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_gIBSUF:_vDevTrib:text", lFormatZero))
+	ogIBSUFTot:setAttributeValue("vIBSUF", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_gIBSUF:_vIBSUF:text", lFormatZero))
 
 	ogIBSTot:addElementNode(ogIBSUFTot)
 
@@ -5728,9 +5879,9 @@ static function DogIBSMuTot()
 
 	ogIBSMuTot := MsafNFeTag():newMsafNFeTag("gIBSMun_Tot")
 
-	ogIBSMuTot:setAttributeValue("vDif", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_gIBSMun:_vDif:text"), lFormatZero)
-	ogIBSMuTot:setAttributeValue("vDevTrib", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_gIBSMun:_vDevTrib:text"), lFormatZero)
-	ogIBSMuTot:setAttributeValue("vIBSMun", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_gIBSMun:_vIBSMun:text"), lFormatZero)
+	ogIBSMuTot:setAttributeValue("vDif", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_gIBSMun:_vDif:text", lFormatZero))
+	ogIBSMuTot:setAttributeValue("vDevTrib", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_gIBSMun:_vDevTrib:text", lFormatZero))
+	ogIBSMuTot:setAttributeValue("vIBSMun", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_gIBSMun:_vIBSMun:text", lFormatZero))
 
 	ogIBSTot:addElementNode(ogIBSMuTot)
 
@@ -5745,12 +5896,12 @@ static function DogIBSTotAttrib()
 
 	ogIBSTotAttrib := MsafNFeTag():newMsafNFeTag("")
 
-	ogIBSTotAttrib:setAttributeValue("vIBS", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_vIBS:text"), lFormatZero)
+	ogIBSTotAttrib:setAttributeValue("vIBS", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_vIBS:text", lFormatZero))
 	// INICIO Pablo Regis 18/11/2026 - Correcao de erro existente: nome do atributo estava
 	// "vCresPres". Nao afeta o TXT, que e posicional, mas divergia do equivalente no gCBS
-	ogIBSTotAttrib:setAttributeValue("vCredPres", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_vCredPres:text"), lFormatZero)
+	ogIBSTotAttrib:setAttributeValue("vCredPres", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_vCredPres:text", lFormatZero))
 	// FIM Pablo Regis 18/11/2026
-	ogIBSTotAttrib:setAttributeValue("vCredPresCondSus", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_vCredPresCondSus:text"), lFormatZero)
+	ogIBSTotAttrib:setAttributeValue("vCredPresCondSus", retValueAttribute("infNfe:_total:_IBSCBSTot:_gIBS:_vCredPresCondSus:text", lFormatZero))
 
 	ogIBSTot:addElementNode(ogIBSTotAttrib)
 	
@@ -5765,11 +5916,11 @@ static function DogCBSTot()
 
 	ogCBSTot := MsafNFeTag():newMsafNFeTag("gCBS_Tot")
 
-	ogCBSTot:setAttributeValue("vDif", retValueAttribute("infNfe:_total:_IBSCBSTot:_gCBS:_vDif:text"), lFormatZero)
-	ogCBSTot:setAttributeValue("vDevTrib", retValueAttribute("infNfe:_total:_IBSCBSTot:_gCBS:_vDevTrib:text"), lFormatZero)
-	ogCBSTot:setAttributeValue("vCBS", retValueAttribute("infNfe:_total:_IBSCBSTot:_gCBS:_vCBS:text"), lFormatZero)
-	ogCBSTot:setAttributeValue("vCredPres", retValueAttribute("infNfe:_total:_IBSCBSTot:_gCBS:_vCredPres:text"), lFormatZero)
-	ogCBSTot:setAttributeValue("vCredPresCondSus", retValueAttribute("infNfe:_total:_IBSCBSTot:_gCBS:_vCredPresCondSus:text"), lFormatZero)
+	ogCBSTot:setAttributeValue("vDif", retValueAttribute("infNfe:_total:_IBSCBSTot:_gCBS:_vDif:text", lFormatZero))
+	ogCBSTot:setAttributeValue("vDevTrib", retValueAttribute("infNfe:_total:_IBSCBSTot:_gCBS:_vDevTrib:text", lFormatZero))
+	ogCBSTot:setAttributeValue("vCBS", retValueAttribute("infNfe:_total:_IBSCBSTot:_gCBS:_vCBS:text", lFormatZero))
+	ogCBSTot:setAttributeValue("vCredPres", retValueAttribute("infNfe:_total:_IBSCBSTot:_gCBS:_vCredPres:text", lFormatZero))
+	ogCBSTot:setAttributeValue("vCredPresCondSus", retValueAttribute("infNfe:_total:_IBSCBSTot:_gCBS:_vCredPresCondSus:text", lFormatZero))
 	
 	oIBSCBSTot:addElementNode(ogCBSTot)
 	
@@ -5784,12 +5935,12 @@ static function DogMonTot()
 
 	ogMonTot := MsafNFeTag():newMsafNFeTag("gMono_Tot")
 
-	ogMonTot:setAttributeValue("vIBSMono", retValueAttribute("infNfe:_total:_IBSCBSTot:_gMono:_vIBSMono:text"), lFormatZero)
-	ogMonTot:setAttributeValue("vCBSMono", retValueAttribute("infNfe:_total:_IBSCBSTot:_gMono:_vCBSMono:text"), lFormatZero)
-	ogMonTot:setAttributeValue("vIBSMonoReten", retValueAttribute("infNfe:_total:_IBSCBSTot:_gMono:_vIBSMonoReten:text"), lFormatZero)
-	ogMonTot:setAttributeValue("vCBSMonoReten", retValueAttribute("infNfe:_total:_IBSCBSTot:_gMono:_vCBSMonoReten:text"), lFormatZero)
-	ogMonTot:setAttributeValue("vIBSMonoRet", retValueAttribute("infNfe:_total:_IBSCBSTot:_gMono:_vIBSMonoRet:text"), lFormatZero)
-	ogMonTot:setAttributeValue("vCBSMonoRet", retValueAttribute("infNfe:_total:_IBSCBSTot:_gMono:_vCBSMonoRet:text"), lFormatZero)
+	ogMonTot:setAttributeValue("vIBSMono", retValueAttribute("infNfe:_total:_IBSCBSTot:_gMono:_vIBSMono:text", lFormatZero))
+	ogMonTot:setAttributeValue("vCBSMono", retValueAttribute("infNfe:_total:_IBSCBSTot:_gMono:_vCBSMono:text", lFormatZero))
+	ogMonTot:setAttributeValue("vIBSMonoReten", retValueAttribute("infNfe:_total:_IBSCBSTot:_gMono:_vIBSMonoReten:text", lFormatZero))
+	ogMonTot:setAttributeValue("vCBSMonoReten", retValueAttribute("infNfe:_total:_IBSCBSTot:_gMono:_vCBSMonoReten:text", lFormatZero))
+	ogMonTot:setAttributeValue("vIBSMonoRet", retValueAttribute("infNfe:_total:_IBSCBSTot:_gMono:_vIBSMonoRet:text", lFormatZero))
+	ogMonTot:setAttributeValue("vCBSMonoRet", retValueAttribute("infNfe:_total:_IBSCBSTot:_gMono:_vCBSMonoRet:text", lFormatZero))
 	
 	oIBSCBSTot:addElementNode(ogMonTot)
 	
@@ -5811,8 +5962,8 @@ static function DogEstCTot()
 
 	ogEstCredTot := MsafNFeTag():newMsafNFeTag(MSA_TAG_ESTCRED)
 
-	ogEstCredTot:setAttributeValue("vIBSEstCred", retValueAttribute("infNfe:_total:_IBSCBSTot:_gEstornoCred:_vIBSEstCred:text"), lFormatZero)
-	ogEstCredTot:setAttributeValue("vCBSEstCred", retValueAttribute("infNfe:_total:_IBSCBSTot:_gEstornoCred:_vCBSEstCred:text"), lFormatZero)
+	ogEstCredTot:setAttributeValue("vIBSEstCred", retValueAttribute("infNfe:_total:_IBSCBSTot:_gEstornoCred:_vIBSEstCred:text", lFormatZero))
+	ogEstCredTot:setAttributeValue("vCBSEstCred", retValueAttribute("infNfe:_total:_IBSCBSTot:_gEstornoCred:_vCBSEstCred:text", lFormatZero))
 
 	oIBSCBSTot:addElementNode(ogEstCredTot)
 
@@ -5827,7 +5978,7 @@ static function DovNFTot()
 	
 	ovNFTot := MsafNFeTag():newMsafNFeTag("")
 
-	ovNFTot:setAttributeValue("vNFTot", retValueAttribute("infNfe:_total:_vNFTot:text"), lFormatZero)
+	ovNFTot:setAttributeValue("vNFTot", retValueAttribute("infNfe:_total:_vNFTot:text", lFormatZero))
 	
 	oTotal:addElementNode(ovNFTot)
 

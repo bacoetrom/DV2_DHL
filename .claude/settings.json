@@ -31,7 +31,9 @@
       "Bash(awk -F: '{ if \\(tolower\\($0\\) ~ /inicio custom/\\) t=\"INI\"; else t=\"FIM\"; print $1\" \"t }')",
       "Bash(awk 'NR==1{p=$2;pl=$1;next} { if \\($2==p\\) print \"desbalanceado: linha \"pl\" \\(\"p\"\\) seguida de linha \"$1\" \\(\"$2\"\\)\"; p=$2; pl=$1 }')",
       "Bash(python \"C:/Users/baco_/AppData/Local/Temp/claude/d--99-FONTES-DV2---DHL-Workspace-Protheus-Prd-20260707-Workspace-Protheus-Prd-20260707/62317ab6-095c-46bb-832a-1b9605774dbc/scratchpad/patch_procmsanfe.py\")",
-      "Bash(git diff *)"
+      "Bash(git diff *)",
+      "Bash(cp PROTHEUS/Producao/Mastersaf_NFe/ProcMsaNFe.prw __TRACKED_VAR__/ProcMsaNFe.prw.pre-gcred)",
+      "Bash(python __TRACKED_VAR__/patch_gcred.py)"
     ],
     "additionalDirectories": [
       "D:\\99-FONTES\\DV2 - DHL\\Workspace_Protheus_Prd_20260707\\Workspace_Protheus_Prd_20260707\\plan",
