@@ -13,7 +13,29 @@
       "Bash(grep -n \"^#\\\\{1,3\\\\} \" plano-safx3007-3008-rtc-1.md)",
       "Bash(grep -n \"^#\\\\{1,3\\\\} \" Plano_Execucao_NFe_2027_IBS_CBS.md)",
       "Bash(python -c ' *)",
-      "Bash(python -c *)"
+      "Bash(python -c *)",
+      "Bash(awk '/^[[:space:]]*static function/{fn=$0} /addElementNode/{print NR\": \"fn\" ||| \"$0}' ProcMsaNFe.prw)",
+      "Bash(awk 'BEGIN{IGNORECASE=1} /^[[:space:]]*static function/{fn=$0; ln=NR} /^[[:space:]]+\\(if|elseif|else|endif|do case|case|otherwise|endcase\\)\\([[:space:]\\(]|$\\)/{print ln\" \"fn}' ProcMsaNFe.prw)",
+      "Bash(awk '$1>1916 && $1<4020')",
+      "Bash(cd \"d:/99-FONTES/DV2 - DHL/Workspace_Protheus_Prd_20260707/Workspace_Protheus_Prd_20260707/plan\" && grep -n \"ipi_trib\\\\|x_ipi_aliq\\\\|x_ipi_unid\\\\|IPI_ini\\\\|IPI_fim\\\\|ipi_nt\" Gerado.txt | head -20 && echo \"---\" && sed -n '/--IPI_ini--/,/--IPI_fim--/p' Gerado.txt)",
+      "Bash(awk 'NR>=1484 && NR<=3790 && /retValueAttribute\\\\\\(/ {print NR\": \"$0}' ProcMsaNFe.prw)",
+      "Bash(awk 'NR>=4433 && NR<=4902 && /retValueAttribute\\\\\\(/ {print NR\": \"$0}' ProcMsaNFe.prw)",
+      "Bash(awk 'NR>=4433 && NR<=4902' ProcMsaNFe.prw)",
+      "Bash(awk 'NR>=4640 && NR<=5610' ProcMsaNFe.prw)",
+      "Bash(sed 's/^\\\\\\([0-9]*\\\\\\)/\\\\1/')",
+      "Bash(awk -F: '{printf \"%d:%s\\\\n\", $1+4639, substr\\($0, index\\($0,\":\"\\)+1\\)}')",
+      "Bash(awk '/^[[:space:]]*static function/{fn=$0; ln=NR} /^[[:space:]]+\\(Return|return\\)[[:space:]]*$/ && NR>ln+1 {print ln\": \"fn\"  -> early return na linha \"NR}' ProcMsaNFe.prw)",
+      "Bash(awk -F'linha ' '{print}')",
+      "Bash(awk 'NR>=5032 && NR<=5290 && /retValTax/ {print NR\": \"$0}' ProcMsaNFe.prw)",
+      "Bash(awk -F'|' '{print NR\": \"$2\" \"$3}')",
+      "Bash(awk -F: '{ if \\(tolower\\($0\\) ~ /inicio custom/\\) t=\"INI\"; else t=\"FIM\"; print $1\" \"t }')",
+      "Bash(awk 'NR==1{p=$2;pl=$1;next} { if \\($2==p\\) print \"desbalanceado: linha \"pl\" \\(\"p\"\\) seguida de linha \"$1\" \\(\"$2\"\\)\"; p=$2; pl=$1 }')",
+      "Bash(python \"C:/Users/baco_/AppData/Local/Temp/claude/d--99-FONTES-DV2---DHL-Workspace-Protheus-Prd-20260707-Workspace-Protheus-Prd-20260707/62317ab6-095c-46bb-832a-1b9605774dbc/scratchpad/patch_procmsanfe.py\")",
+      "Bash(git diff *)"
+    ],
+    "additionalDirectories": [
+      "D:\\99-FONTES\\DV2 - DHL\\Workspace_Protheus_Prd_20260707\\Workspace_Protheus_Prd_20260707\\plan",
+      "d:\\99-FONTES\\DV2 - DHL\\Workspace_Protheus_Prd_20260707\\Workspace_Protheus_Prd_20260707\\plan"
     ]
   }
 }
