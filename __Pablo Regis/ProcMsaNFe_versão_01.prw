@@ -70,7 +70,7 @@ user function ProcMsaNFe(oXml, cKey, cType, cSeries, cInvoice, cCustSupl, cBranc
 	// INICIO Pablo Regis 18/11/2026 - Auditoria de tags da Reforma Tributaria, controle
 	// compensatorio da PREMISSA-01 do plano. Nao altera o XML nem o TXT: apenas registra
 	// em log a tag esperada que nao veio do XmlNfeSef. Inerte antes da data de MV_RTC55
-	U_DHLRtcTagAudit(oXmlUtil, cNrInvoice, cNrSeries)
+	// U_DHLRtcTagAudit(oXmlUtil, cNrInvoice, cNrSeries)
 	// FIM Pablo Regis 18/11/2026
 
 	if !lSerCont
@@ -199,7 +199,7 @@ Static Function MountTags()
 	EndIf
 	// FIM Pablo Regis 27/11/2026
 	DoInfAdic()
-	If GetNewPar("MV_RESPTEC", .F.)
+	If .F. //GetNewPar("MV_RESPTEC", .F.)
 		DoInfRespTec()
 		DoSeqRTec()
 	EndIf	
