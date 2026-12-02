@@ -4,14 +4,21 @@ version: 1.0
 date_created: 2026-11-13
 last_updated: 2026-11-13
 owner: DHL - Equipe Protheus / Fiscal (DV2)
-status: 'Planned'
+status: 'Histórico — CON-001 resolvido 30/11/2026; nenhum dos fontes será alterado'
 tags: [impacto, analise, fiscal, reforma-tributaria, ibs-cbs, cfgtrib, mastersaf-dw]
 plano_relacionado: plan/upgrade-mastersaf-dw-safx07-ibs-cbs-1.md
 ---
 
 # Classificação de Impacto — Mastersaf DW (SAFX07/08/112/116)
 
-![Status: Planned](https://img.shields.io/badge/status-Planned-blue)
+![Status: Historico](https://img.shields.io/badge/status-hist%C3%B3rico%20%E2%80%94%20nenhuma%20altera%C3%A7%C3%A3o-lightgrey)
+
+> ✅ **CON-001 resolvido em 30/11/2026: a SAFX3007/3008 substitui o Mastersaf DW legado.**
+> Com isso **nenhum dos 56 fontes classificados aqui será alterado**. A classificação de
+> impacto continua válida como registro e como insumo do plano de desligamento, mas não
+> gera mais trabalho de adequação. Ver
+> [achados-pasta-pablo-regis-sft-sf3-1.md](achados-pasta-pablo-regis-sft-sf3-1.md), ACH-05
+> e Anexo A.
 
 Documento de apoio ao plano [upgrade-mastersaf-dw-safx07-ibs-cbs-1.md](upgrade-mastersaf-dw-safx07-ibs-cbs-1.md). Classifica **fonte por fonte** o impacto da adequação ao Configurador de Tributos (CFGTRIB/FISA170) e à Reforma Tributária do Consumo (IBS/CBS), com a evidência que sustenta cada classificação.
 
@@ -241,6 +248,8 @@ Medição por `Compare-Object` (linhas exclusivas de cada lado). Quantifica o cu
 3. **Protótipo padrão A** (`DIS`) — valida o segundo caminho de dados.
 4. **Replicação** nas 5 variantes restantes (AGE, AGL, AG2, MUL, DI2), com checklist por variante.
 5. **SAFX112/116** — somente se as Fases 1-2 do plano confirmarem necessidade.
-6. **Layout** (`safx07.ch`/`safx08.ch`) — **última etapa**, pois depende da definição de destino (ver `CON-001` do plano: Mastersaf DW descontinuado).
+6. ~~**Layout** (`safx07.ch`/`safx08.ch`)~~ — ⚪ **cancelado**. CON-001 decidido em 30/11/2026: a 3007/3008 substitui o legado, então os leiautes ficam congelados em 285 e 259 posições, em definitivo.
 
-> **Atenção à ordem:** o layout vem por último de propósito. Enquanto o destino (DW legado com campos reservados × ONESOURCE Tax One com SAFX3007/3008/3009) não estiver definido, qualquer `#define` de posição é retrabalho garantido.
+> **Decisão tomada.** O destino era a pergunta aberta, e foi respondida em 30/11/2026: **ONESOURCE
+> Tax One, via SAFX3007/3008**. Nenhum `#define` de posição será criado em `safx07.ch` ou
+> `safx08.ch` — os itens 1 a 5 desta ordem de ataque ficam igualmente sem efeito.

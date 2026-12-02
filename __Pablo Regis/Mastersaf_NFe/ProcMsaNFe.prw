@@ -65,6 +65,13 @@ user function ProcMsaNFe(oXml, cKey, cType, cSeries, cInvoice, cCustSupl, cBranc
 	private	nVOutros	:= 0
 	private oDetProd	:= Nil
 	private lRefTribCo	:= dDataBase >= dDataRTC
+	// INICIO Pablo Regis 30/11/2026 - gCred (105g), NT 2019.001. Bloco NOVO no TXT,
+	// por isso entra desligado: com MV_GCRED = .F. a saida fica identica a de hoje.
+	// Lido aqui, uma unica vez, porque o DoGCred() roda dentro do laco de itens e o
+	// GetNewPar() nao pode ser chamado em laco. O lParToLog() defende o tipo, caso o
+	// X6_TIPO do ambiente esteja cadastrado como caractere ou numerico.
+	private lGCred		:= lParToLog(GetNewPar("MV_GCRED", .F.), "MV_GCRED")
+	// FIM Pablo Regis 30/11/2026
 
 	cTxtFile := "" //ajuste Denis Dias | 10/06/2018 - anterior sem atribuição
 	// INICIO Pablo Regis 18/11/2026 - Auditoria de tags da Reforma Tributaria, controle
@@ -116,7 +123,7 @@ Static Function MountTags()
 	// INICIO Pablo Regis 27/11/2026 - blocos novos do leiaute DFe 4.19.
 	// ogMonDif saiu da lista: o gMonoDif foi removido do leiaute 4.19.
 	SetPrvt("oSIBSMono,oSCBSMono,ogIBSMonoAdRem,ogIBSMonoAdVal,ogCBSMonoAdRem,ogCBSMonoAdVal,ogpBioDif")
-	SetPrvt("oSCredPres,ogCredPresOper,oSeqSeletivo,ogPgtoVinc,ogPgto")
+	SetPrvt("oSCredPres,ogCredPresOper,oSeqSeletivo,ogPgtoVinc,ogPgto,oGCred")
 	// FIM Pablo Regis 27/11/2026
 		
 	DoNota()
@@ -1710,6 +1717,83 @@ static function DoEXTIPI()
 	oEXTIPI:setAttributeValue("indBemMovelUsado",validTagValue("oDetProd:_prod:_indBemMovelUsado:text"))
 	
 	oProd:addElementNode(oEXTIPI)
+
+return
+
+/*/{Protheus.doc} DoGCred
+
+Instancia os objetos que representam a tag "gCred" - Grupo de informacoes sobre o
+Credito Presumido (105g do leiaute ONESOURCE DFe 4.19, incluido pela NT 2019.001).
+Nao e campo da Reforma Tributaria, por isso NAO entra sob o gate do lRefTribCo.
+
+Posicao no TXT: ultimo bloco antes do --di_ini--, logo apos o indBemMovelUsado
+(116c), que e o ultimo campo direto do grupo prod gravado pelo DoEXTIPI().
+
+Ocorrencia 0-4. O no chega do XmlNfeSef como <gCred> dentro de <prod>, um por
+registro de credito presumido do item (CDV com CDV_TPLANC = "1"), portanto pode vir
+como OBJETO (1 credito) ou ARRAY (N creditos) - as duas formas sao tratadas.
+
+Bloco opcional: sem credito presumido nada e gravado. Nao se grava gCred vazio
+porque o cCredPresumido e obrigatorio (1-1) DENTRO do grupo, ao contrario dos demais
+blocos 0-n deste fonte, cujos campos sao todos opcionais e por isso saem em branco.
+
+Controlado pelo parametro ZZ_GCRED (logico, default .F.), lido no ProcMsaNFe(). O
+bloco e novo no arquivo: so deve ser ligado depois de validado contra o Mastersaf.
+
+@type  Static Function
+@author Pablo Regis
+@since 30/11/2026
+/*/
+static function DoGCred()
+
+	local nI		:= 0
+	local nQtd		:= 0
+	local cTipo		:= ""
+	local cPath		:= ""
+
+	If !lGCred
+		Return
+	EndIf
+
+	cTipo := fTypeVar("oDetProd:_prod:_gCred")
+
+	Do Case
+		Case cTipo == "A"
+			nQtd := Len(oDetProd:_prod:_gCred)
+		Case cTipo == "O"
+			nQtd := 1
+	EndCase
+
+	// Bloco opcional (0-4): sem credito presumido, nao grava nada
+	If nQtd == 0
+		Return
+	EndIf
+
+	If nQtd > 4
+		FWLogMsg("WARN", , "BusinessObject", funName(), "", "01", ;
+			"gCred (105g) aceita 0-4 no leiaute DFe 4.19, mas o XML trouxe " + ;
+			cValToChar(nQtd) + " creditos presumidos no item. Gravados apenas os " + ;
+			"4 primeiros. Nota " + AllTrim(cNrInvoice) + "/" + AllTrim(cNrSeries), 0, 0, {})
+		nQtd := 4
+	EndIf
+
+	For nI := 1 To nQtd
+
+		If cTipo == "A"
+			cPath := "oDetProd:_prod:_gCred[" + cValToChar(nI) + "]"
+		Else
+			cPath := "oDetProd:_prod:_gCred"
+		EndIf
+
+		oGCred := MsafNFeTag():newMsafNFeTag("gCred")
+
+		oGCred:setAttributeValue("cCredPresumido", validTagValue(cPath + ":_cCredPresumido:text"))
+		oGCred:setAttributeValue("pCredPresumido", validTagValue(cPath + ":_pCredPresumido:text"))
+		oGCred:setAttributeValue("vCredPresumido", validTagValue(cPath + ":_vCredPresumido:text"))
+
+		oProd:addElementNode(oGCred)
+
+	Next nI
 
 return
 
@@ -3972,6 +4056,11 @@ static function DoDetProd()
 		DoNve()
 		DoSeqXML()   //Alterado por Denis Dias | 10/06/2018 - Adicionada a tag pois não existia - sequencia_XML
 		DoEXTIPI()
+		// INICIO Pablo Regis 30/11/2026 - o gCred (105g) vem DEPOIS do indBemMovelUsado
+		// (116c, ultimo campo direto do prod, gravado pelo DoEXTIPI) e ANTES do di,
+		// conforme o leiaute ONESOURCE DFe 4.19.
+		DoGCred()
+		// FIM Pablo Regis 30/11/2026
 		DoDi()
 		DoAdi()
 		DoDetExport()

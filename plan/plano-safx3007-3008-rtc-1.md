@@ -115,7 +115,7 @@ Mas o projeto **já resolve isso**: `DHLSafx116:getChvRef()` é chamado em `DHLS
 
 `DHLSafx07` e `DHLSafx08` deixam `DSC_RESERVADO1..8` em branco (`DHLSafx07.prw:420-429`, `DHLSafx08.prw:565-573`) e os leiautes estão congelados em 285 e 259 posições. `DHLSafx112` (15 posições) e `DHLSafx116` (21 posições) não têm campo de valor. `DHLSafx2013` exporta NCM, CEST, PIS e COFINS, e nada da Reforma.
 
-O que falta aqui é a **decisão CON-001** do plano de upgrade: o DW legado continua em 2027 ao lado da 3007/3008, ou é substituído? As duas respostas geram trabalho diferente, e nenhuma linha de código deve ser escrita antes dela.
+✅ **CON-001 DECIDIDO em 30/11/2026: a SAFX3007/3008 substitui o Mastersaf DW legado.** Corresponde a ALT-003/ALT-004 do plano de upgrade. Portanto **nenhum dos fontes legados (SAFX07/08/112/116) será alterado** — os campos `DSC_RESERVADO1..8` ficam em branco de forma definitiva, e todo o IBS/CBS sai pela 3007/3008. O que entra no lugar desta pendência é o **plano de desligamento** do DW legado (cutover).
 
 ### ACH-08 — Desempenho não medido
 
@@ -137,7 +137,7 @@ A 3007 foi escrita sem dependência de unidade: lê SF3/SFT genéricas e o diret
 | **BLQ-02** | Campo da **CJ3** que guarda o `cClassTrib` (ACH-05) | Etapa 2 | Dicionário / TOTVS |
 | **BLQ-03** | Campos da **F2D** para redução, diferimento e crédito presumido (ACH-04) | Etapa 2 | Dicionário / TOTVS |
 | **BLQ-04** | Código do tributo do **Imposto Seletivo** na F2D (ACH-02) | Etapa 2 | Área fiscal / Configurador |
-| **BLQ-05** | **CON-001** — o Mastersaf DW legado continua em 2027? (ACH-07) | Etapa 6 | Área fiscal + fornecedor |
+| ~~**BLQ-05**~~ | ✅ **RESOLVIDO 30/11/2026** — CON-001: a 3007/3008 **substitui** o DW legado. Etapa 6 liberada e reduzida a "não altera" para os 5 fontes | — | — |
 | **BLQ-06** | Questão fiscal **16** — como escriturar crédito e débito no DW (`ZZ_SFXMOVR`). Depende do leiaute | Etapa 4 | Área fiscal (depende de BLQ-01) |
 
 **O que não está bloqueado:** as Etapas 1, 2 e 3 inteiras. O trabalho mais caro — tornar a interface alcançável, compilável e medida — não depende de nenhum terceiro.
@@ -251,7 +251,7 @@ Fecha ACH-07 e o item 4 da Fase 6 do plano macro. **Avaliação antes de código
 | `DHLSafx116` | **Alteração provável, baixa** | É quem sustenta a rastreabilidade do crédito em devolução. Revisar `COD_MODELO_REF`, fixo em `'55'` (L189), e confirmar que `getTypeDoc()` (L53) classifica corretamente os tipos `5` e `6` — hoje a família só conhece `'C'` complementar (L113) e `D`/`B` |
 | `DHLSafx2013` | **Alteração provável, a dimensionar** | Produto. A Reforma pede `cClassTrib` por produto, NBS para serviço e indicador de sujeição ao IS. Hoje exporta NCM, CEST, PIS e COFINS (L61-71). Depende do leiaute Tax One do cadastro de produtos — **outro** manual, não o da 3007 |
 
-**Critério de saída:** decisão CON-001 registrada e, para cada um dos 5 fontes, "altera" ou "não altera" com justificativa. Nada de "provavelmente" na saída desta etapa.
+**Critério de saída:** ✅ CON-001 registrado (30/11/2026 — a 3007/3008 substitui o legado). Com isso os 5 fontes ficam em **"não altera"** por decisão, e não por avaliação técnica: `DHLSafx07`, `DHLSafx08`, `DHLSafx112`, `DHLSafx116` e `DHLSafx2013` seguem como estão até o desligamento. A **conferência de conciliação do `vProd`** continua obrigatória (RSC-06), porque as duas interfaces podem conviver durante a transição.
 
 ### Etapa 7 — Testes e homologação (bloqueada em BLQ-01)
 
@@ -279,7 +279,7 @@ Etapa 1 (alcançável + compila)  ──┐
 Etapa 2 (dicionário)            ──┼──► Etapa 3 (robustez)  ──► Etapa 7 (testes)
                                   │                              ▲
 BLQ-01 manual do fornecedor ──► Etapa 4 (leiaute) ──► Etapa 5 ───┘
-BLQ-05 decisão CON-001      ──► Etapa 6
+Etapa 6 ✅ liberada (CON-001 decidido: nao altera o legado)
 ```
 
 As Etapas 1, 2 e 3 correm **em paralelo e já**. As Etapas 4, 5 e 7 não começam sem o manual. A Etapa 6 é independente das outras e depende só da decisão fiscal.
@@ -329,9 +329,9 @@ Rastreabilidade 1:1 com os 10 fontes indicados. Nada foi omitido.
 | 3 | `DHLSafx3007` | §1, ACH-03/04/06, Etapas 3, 4, 5 | 🔄 escrito; 9 posições zeradas por BLQ-03 |
 | 4 | `DHLSafx3008` | §1, ACH-04/05/06, Etapas 4, 5 | 🔄 escrito; `cClassTrib` em branco por BLQ-02 |
 | 5 | `ProcMsaDW` | ACH-01, Etapa 1 | ⚠️ **intocado** — é o bloqueio nº 1 e não depende de terceiro |
-| 6 | `DHLSafx07` | ACH-07, Etapa 6 | ⏸ decisão CON-001; conferência de conciliação do `vProd` é obrigatória de qualquer forma |
-| 7 | `DHLSafx08` | ACH-07, Etapa 6 | ⏸ idem |
-| 8 | `DHLSafx112` | ACH-07, Etapa 6 | ⏸ provável "sem alteração"; se mudar, é cadastro ZZ9 |
+| 6 | `DHLSafx07` | ACH-07, Etapa 6 | ⚪ **não altera** (CON-001 ✅); conferência de conciliação do `vProd` segue obrigatória |
+| 7 | `DHLSafx08` | ACH-07, Etapa 6 | ⚪ **não altera** (CON-001 ✅) |
+| 8 | `DHLSafx112` | ACH-07, Etapa 6 | ⚪ **não altera** (CON-001 ✅) |
 | 9 | `DHLSafx116` | ACH-06/07, Etapas 5, 6 | ⏸ alteração provável; `getChvRef()` é reusado pela Etapa 5 |
 | 10 | `DHLSafx2013` | ACH-07, Etapa 6 | ⏸ depende de **outro** manual (cadastro de produtos Tax One) |
 
@@ -378,7 +378,7 @@ Complementam as 18 questões de [Questoes_Fiscais_NFe_2027.md](Questoes_Fiscais_
 | A | Qual o **código do tributo do Imposto Seletivo** no Configurador (`F2D_TRIB`)? | 🔴 Desenvolvimento | 2 |
 | B | A **alíquota do cabeçalho** da SAFX3007, quando os itens divergem: em branco, zero, ou alíquota efetiva (valor/base)? | 🔴 Desenvolvimento | 3 |
 | C | A **data de competência** da SAFX3007 é a de entrada ou a de emissão? (`ZZ_SFX3DAT`) | 🟡 Produção | 1 |
-| D | A **SAFX3007/3008 substitui** a SAFX07/08 em 2027, ou as duas convivem? (CON-001) | 🔴 Desenvolvimento | 6 |
+| ~~D~~ | ✅ **RESPONDIDA 30/11/2026** — a **SAFX3007/3008 substitui** a SAFX07/08. Nova pendência: qual a **data de cutover** e se as duas convivem na transição | 🟡 Produção | 6 |
 | 16 | Como escriturar **crédito e débito** no DW (`ZZ_SFXMOVR`) — já aberta, depende do leiaute | 🟡 Produção | 4 |
 | 7 (atualiz.) | A **nota de crédito vem do SIGACOM**: o fluxo Mastersaf cobre esses documentos de entrada? | 🔴 Desenvolvimento | 5 |
 

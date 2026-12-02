@@ -35,7 +35,9 @@
       "Bash(cp PROTHEUS/Producao/Mastersaf_NFe/ProcMsaNFe.prw __TRACKED_VAR__/ProcMsaNFe.prw.pre-gcred)",
       "Bash(python __TRACKED_VAR__/patch_gcred.py)",
       "Bash(python \"C:/Users/baco_/AppData/Local/Temp/claude/d--99-FONTES-DV2---DHL-Workspace-Protheus-Prd-20260707-Workspace-Protheus-Prd-20260707/639a8d5c-dc84-4ec0-bd77-08aeb945b040/scratchpad/patch_msafnfefile.py\")",
-      "Bash(cd \"D:/99-FONTES/DV2 - DHL/Workspace_Protheus_Prd_20260707/Workspace_Protheus_Prd_20260707\" && mv \"__Pablo Regis/Mastersaf_NFe/MsafNFeFile.prw.bak-opcaoA\" \"C:/Users/baco_/AppData/Local/Temp/claude/d--99-FONTES-DV2---DHL-Workspace-Protheus-Prd-20260707-Workspace-Protheus-Prd-20260707/639a8d5c-dc84-4ec0-bd77-08aeb945b040/scratchpad/MsafNFeFile.prw.bak-opcaoA\" && git status --short \"__Pablo Regis/Mastersaf_NFe/\" && echo \"--- diff ---\" && git diff --stat \"__Pablo Regis/Mastersaf_NFe/MsafNFeFile.prw\")"
+      "Bash(cd \"D:/99-FONTES/DV2 - DHL/Workspace_Protheus_Prd_20260707/Workspace_Protheus_Prd_20260707\" && mv \"__Pablo Regis/Mastersaf_NFe/MsafNFeFile.prw.bak-opcaoA\" \"C:/Users/baco_/AppData/Local/Temp/claude/d--99-FONTES-DV2---DHL-Workspace-Protheus-Prd-20260707-Workspace-Protheus-Prd-20260707/639a8d5c-dc84-4ec0-bd77-08aeb945b040/scratchpad/MsafNFeFile.prw.bak-opcaoA\" && git status --short \"__Pablo Regis/Mastersaf_NFe/\" && echo \"--- diff ---\" && git diff --stat \"__Pablo Regis/Mastersaf_NFe/MsafNFeFile.prw\")",
+      "WebFetch(domain:fbsolutions.com.br)",
+      "WebFetch(domain:www.fbsolutions.com.br)"
     ],
     "additionalDirectories": [
       "D:\\99-FONTES\\DV2 - DHL\\Workspace_Protheus_Prd_20260707\\Workspace_Protheus_Prd_20260707\\plan",

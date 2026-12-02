@@ -4,13 +4,19 @@ version: 1.0
 date_created: 2026-11-13
 last_updated: 2026-11-13
 owner: DHL - Equipe Protheus / Fiscal (DV2)
-status: 'Planned'
+status: 'CON-001 resolvido 30/11/2026 — Fases 3-6 canceladas; escopo migrou para SAFX3007/3008'
 tags: [upgrade, migration, fiscal, reforma-tributaria, ibs-cbs, cfgtrib, mastersaf-dw, architecture]
 ---
 
 # Introduction
 
-![Status: Planned](https://img.shields.io/badge/status-Planned-blue)
+![Status: Superseded](https://img.shields.io/badge/status-CON--001%20resolvido%20%E2%80%94%20escopo%20migrado-lightgrey)
+
+> ✅ **CON-001 resolvido em 30/11/2026: a SAFX3007/3008 substitui o Mastersaf DW legado.**
+> As Fases 3 a 6 deste plano estão **canceladas** — os 48 fontes SAFX07/08/112/116 não serão
+> alterados. O trabalho de IBS/CBS vive em
+> [plano-safx3007-3008-rtc-1.md](plano-safx3007-3008-rtc-1.md). Este documento fica como
+> registro da análise que sustentou a decisão.
 
 Este plano define a adequação dos fontes da interface **Mastersaf DW** (geração dos arquivos SAFX07, SAFX08, SAFX112 e SAFX116) ao **Configurador de Tributos do Protheus (CFGTRIB / rotina FISA170)** e à **Reforma Tributária do Consumo (IBS/CBS)**, cuja obrigatoriedade de cálculo e destaque entra em vigor em **03/08/2026**.
 
@@ -40,7 +46,7 @@ O problema central identificado na análise do código: **toda a captação de t
 
 ### Restrições
 
-- **CON-001**: **BLOQUEADOR DE NEGÓCIO** — o **Mastersaf DW foi descontinuado** pela Thomson Reuters e, conforme o roadmap público da Reforma Tributária 2026, as adequações de IBS/CBS foram entregues apenas na linha **ONESOURCE Tax One**, em **novos dicionários SAFX3007, SAFX3008, SAFX3009, SAFX3042 e SAFX3043** ("documentos fiscais baseados nas tabelas da reforma tributária") — e **não** nos layouts SAFX07/SAFX08. A definição do destino (DW legado com campos reservados × migração para Tax One) é pré-requisito para as Fases 3 a 6.
+- **CON-001** — ✅ **RESOLVIDO em 30/11/2026: a SAFX3007/3008 substitui o Mastersaf DW legado** (ALT-003/ALT-004). Consequência: as Fases 3 a 6 deste plano **não se aplicam** aos 48 fontes SAFX07/08/112/116, que ficam sem alteração até o desligamento. Registro original do bloqueio: o **Mastersaf DW foi descontinuado** pela Thomson Reuters e, conforme o roadmap público da Reforma Tributária 2026, as adequações de IBS/CBS foram entregues apenas na linha **ONESOURCE Tax One**, em **novos dicionários SAFX3007, SAFX3008, SAFX3009, SAFX3042 e SAFX3043** ("documentos fiscais baseados nas tabelas da reforma tributária") — e **não** nos layouts SAFX07/SAFX08. A definição do destino (DW legado com campos reservados × migração para Tax One) é pré-requisito para as Fases 3 a 6.
 - **CON-002**: Os layouts atuais estão congelados em `SAFX07_POSICOES 285` (`PROTHEUS/Includes/safx07.ch:298`) e `SAFX08_POSICOES 259` (`PROTHEUS/Includes/safx08.ch:269`). **Não há campos nativos de IBS/CBS**. As únicas posições livres são `DSC_RESERVADO1..8` (SAFX07 posições 259-261 e 264-268; SAFX08 posições 203-205 e 207-211) — insuficientes para o conjunto completo (base, alíquota, valor, CST e cClassTrib de 3 tributos ≈ 17 campos).
 - **CON-003**: Há **duplicação massiva de código** (clone-and-own) entre as variantes. Medição por `Compare-Object`: `DHLSafx07.prw` (523 linhas) × `DHLSafx07Dis.prw` divergem em 176/433 linhas; × `DHLSafx07Ag2.prw` em 362/528 linhas; `DHLSafx08.prw` (952 linhas) × `DHLSafx08Age.prw` divergem em 434/399 linhas. Alterações não centralizadas precisam ser replicadas em até 7 cópias por arquivo SAFX.
 - **CON-004**: Existem **dois padrões distintos de acesso a dados**, exigindo implementação dupla:
@@ -67,7 +73,7 @@ O problema central identificado na análise do código: **toda a captação de t
 
 ### Implementation Phase 1 — Decisão de destino e congelamento de requisito de layout
 
-- GOAL-001: Eliminar o bloqueador **CON-001** definindo formalmente o destino dos dados de IBS/CBS, sem o qual nenhuma linha de código de layout pode ser escrita. Fase **obrigatoriamente sequencial** e anterior às Fases 3-6.
+- GOAL-001: ✅ **ATINGIDO em 30/11/2026** — destino definido: **ONESOURCE Tax One via SAFX3007/3008**, substituindo o Mastersaf DW legado. Nenhuma linha de código de layout será escrita em `safx07.ch`/`safx08.ch`. As Fases 3 a 6 ficam **canceladas** para a família legada.
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
@@ -155,8 +161,8 @@ O problema central identificado na análise do código: **toda a captação de t
 
 - **ALT-001**: **Uso dos campos `DSC_RESERVADO1..8` dos layouts atuais.** Não escolhida como solução única: os layouts SAFX07 e SAFX08 oferecem apenas 8 posições reservadas cada, insuficientes para os ~17 campos necessários (base, alíquota e valor de 3 tributos, mais CST e cClassTrib). Viável somente como paliativo para um subconjunto de campos, mediante acordo de interpretação com o destino.
 - **ALT-002**: **Extensão dos layouts SAFX07/SAFX08 com novas posições.** Depende de aceite do fornecedor do destino; como o Mastersaf DW está descontinuado, há risco alto de a extensão nunca ser suportada oficialmente.
-- **ALT-003**: **Implementação dos novos dicionários SAFX3007/SAFX3008/SAFX3009.** Tecnicamente a alternativa mais alinhada ao roadmap do fornecedor, pois são os dicionários "baseados nas tabelas da reforma tributária". Implica criar novos includes, novas classes e novos fontes de geração, aproveitando os componentes das Fases 3 e 4 — porém exige o ONESOURCE Tax One como destino.
-- **ALT-004**: **Descontinuar a interface Mastersaf DW e migrar para ONESOURCE Tax One.** Maior esforço e maior escopo (fora do perímetro deste plano), mas é a única alternativa que remove o risco estrutural de **CON-001**. Deve ser avaliada pela área fiscal e pela governança de TI.
+- **ALT-003** — ✅ **ESCOLHIDA (30/11/2026)**: **Implementação dos novos dicionários SAFX3007/SAFX3008/SAFX3009.** Tecnicamente a alternativa mais alinhada ao roadmap do fornecedor, pois são os dicionários "baseados nas tabelas da reforma tributária". Implica criar novos includes, novas classes e novos fontes de geração, aproveitando os componentes das Fases 3 e 4 — porém exige o ONESOURCE Tax One como destino.
+- **ALT-004** — ✅ **ESCOLHIDA (30/11/2026), em conjunto com ALT-003**: **Descontinuar a interface Mastersaf DW e migrar para ONESOURCE Tax One.** Maior esforço e maior escopo (fora do perímetro deste plano), mas é a única alternativa que remove o risco estrutural de **CON-001**. Deve ser avaliada pela área fiscal e pela governança de TI.
 - **ALT-005**: **Refatoração prévia para eliminar o clone-and-own das 7 variantes**, consolidando-as em uma única implementação parametrizada por unidade de negócio. Não escolhida para este ciclo: aumentaria significativamente o risco e o prazo frente à data legal de 03/08/2026. Recomendada como iniciativa subsequente, pois a duplicação multiplica por 7 o custo de toda manutenção fiscal futura.
 - **ALT-006**: **Captar IBS/CBS do XML da NF-e** em vez de `F2D`, reaproveitando integralmente o mapeamento já existente em `ProcMsaNFe.prw`. Não escolhida como fonte primária: não cobre documentos de entrada sem XML processado nem operações sem NF-e, e desacopla a interface da apuração oficial do ERP. Mantida como fonte de **conferência** em TASK-039.
 

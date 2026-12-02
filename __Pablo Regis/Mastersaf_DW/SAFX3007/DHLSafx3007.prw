@@ -1,4 +1,4 @@
-#include 'protheus.ch'
+#include 'totvs.ch'
 #include 'safx3007.ch'
 #include 'safxrtc.ch'
 #include 'safx.ch'
