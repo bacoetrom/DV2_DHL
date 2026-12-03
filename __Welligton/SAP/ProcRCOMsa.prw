@@ -53,7 +53,7 @@ user function ProcRCOMsa(oXml, cKey, cType, cSeries, cInvoice, cCustSupl, cBranc
 	// INICIO Wellington 18/11/2026 - Auditoria de tags da Reforma Tributaria, controle
 	// compensatorio da PREMISSA-01 do plano. Nao altera o XML nem o TXT: apenas registra
 	// em log a tag esperada que nao veio do XmlNfeSef. Inerte antes da data de MV_RTC55
-	U_DHLRtcTagAudit(oXmlUtil, cNrInvoice, cNrSeries)
+	// U_DHLRtcTagAudit(oXmlUtil, cNrInvoice, cNrSeries)
 	// FIM Wellington 18/11/2026
 
 	if !lSerCont
