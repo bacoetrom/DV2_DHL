@@ -2,7 +2,21 @@
 #include "dhl.ch"
 
 #define EMPTY_VALUE 			Space(1)
- 
+
+/*
+* INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] marcadores do leiaute DFe 4.19,
+* replicados do ProcMsaNFe (versao 02, Pablo Regis 21/11 e 27/11/2026). Grafias conferidas
+* contra a planilha ONESOURCEDFE_Layout_NFe_NFCe_4_00v4_19.xlsx.
+*/
+#define MSA_TAG_DFEREF      "DFeReferenciado"    // 325i  - leiaute DFe 4.19
+#define MSA_TAG_IS          "IS"
+#define MSA_TAG_ISTOT       "ISTot"
+#define MSA_TAG_AJUSTCOMP   "gAjusteCompet"
+#define MSA_TAG_ESTCRED     "gEstornoCred"
+#define MSA_TAG_ICMSPREV    "ICMS_Previsto"      // 245b.01 - leiaute DFe 4.19
+#define MSA_TAG_SEQLIQ      "sequencia_XML_liq"  // 110.01 - leiaute DFe 4.19
+/* FIM Wellington Santana 03/12/2026 */
+
 /*/{Protheus.doc} ProcRSymbMsa
 
 Geração de interface Symbolic Return - IP050
@@ -39,18 +53,17 @@ user function ProcRSymbMsa(oXml, cKey, cType, cSeries, cInvoice, cCustSupl, cBra
 	private	nVOutros		:= 0
 	// INICIO Wellington Santana 27/11/2026 - [RTC-2026/2027 - IP050]
 	// lRefTribCo  : reforma vigente na data base (MV_RTC55), mesma regra do ProcMsaNFe
-	// lRtcIP050   : liga os grupos IBS/CBS/IS no TXT do IP050. Os grupos novos MUDAM O LAYOUT
-	//               POSICIONAL lido pelo SAP (decisao 4 do Diagnostico_Consolidado_NFe_2027_SCJ),
-	//               por isso o default e .F. (layout atual preservado) ate o SAP SCJ confirmar.
+	// Wellington Santana 03/12/2026 - lRtcIP050 (ZZ_RTCIP50) RETIRADO: os grupos da Reforma Tributaria
+	// passam a ser gerados sempre no IP050, sem condicional de parametro (so o gate de vigencia lRefTribCo)
 	// cRtcTaxIcm / cRtcTaxIS : codigos do tributo no XML, lidos uma unica vez (SonarQube G2)
 	private lRefTribCo	:= dDataBase >= dDataRTC
-	private lRtcIP050		:= GetNewPar("ZZ_RTCIP50", .F.)
 	private cRtcTaxIcm	:= GetNewPar("ZZ_TRIBICM", "ICMS")
 	private cRtcTaxIS		:= GetNewPar("ZZ_TRIBIS", "IS")
 
 	// Auditoria de tags da Reforma Tributaria: so registra em log a tag esperada que nao veio
 	// do XmlNfeSef. Nao altera o XML nem o TXT. Inerte antes da data de MV_RTC55
-	U_DHLRtcTagAudit(oXmlUtil, cNrInvoice, cNrSeries)
+	// Wellington Santana 03/12/2026 - desligada, como no ProcMsaNFe versao 02
+	// U_DHLRtcTagAudit(oXmlUtil, cNrInvoice, cNrSeries)
 	// FIM Wellington Santana 27/11/2026
 
 	if !lSerCont
@@ -83,6 +96,11 @@ Static Function MountTags()
 	SetPrvt("ogIBSCBSMon,ogMonPadrao,ogMonReten,ogMonRet,ogMonDif,ogIBCBMonAttrib,ogTransfCred,ogCredPresIBSZFM,oIBSCBSTot,ogIBSTot,ogIBSUFTot,ogIBSMuTot,ogIBSTotAttrib,ogCBSTot,ogMonTot,ovNFTot")
 	SetPrvt("ovItem,oIS,ogAjusteCompet,ogEstornoCred,oICMSPrevAnt,oDFeRef,ovProdLiqTot,oISTot")
 	// FIM Wellington Santana 27/11/2026
+	// INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] blocos novos do leiaute DFe 4.19
+	// (ProcMsaNFe versao 02). O ogMonDif continua declarado acima, mas o gMonoDif saiu do leiaute.
+	SetPrvt("oSeqXmlLiq,ogEstCredTot,oSIBSMono,oSCBSMono,ogIBSMonoAdRem,ogIBSMonoAdVal,ogCBSMonoAdRem,ogCBSMonoAdVal,ogpBioDif")
+	SetPrvt("oSCredPres,ogCredPresOper,oSeqSeletivo,ogPgtoVinc,ogPgto")
+	// FIM Wellington Santana 03/12/2026
 
 	DoNota()
 	DoVersaoLayout()
@@ -105,28 +123,38 @@ Static Function MountTags()
 	DoEntrega()
 	DoAutXML()
 	DoTotal()
-	// INICIO Wellington Santana 27/11/2026 - [RTC-2026/2027 - IP050] vProdLiqTot vem antes do ICMSTot
-	// (NT 2025.002, rejeicoes 1282/1283). So entra com ZZ_RTCIP50 ligado (muda o layout)
-	If lRtcIP050
-		DovProdLiqTot()
-	EndIf
-	// FIM Wellington Santana 27/11/2026
+	// INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] o DovProdLiqTot() SAIU daqui.
+	// Leiaute DFe 4.19 (ProcMsaNFe versao 02): o vProdLiqTot (326a) e CAMPO do grupo total e vem
+	// DEPOIS do vNFTot (355.30), e nao antes do icms_Tot. Ver DovProdLiq() no bloco abaixo.
+	// FIM Wellington Santana 03/12/2026
 	DoIcmsTot()
 	DoIssqnTot()
 	DoRetTrib()
 	// INICIO Wellington Santana 27/11/2026 - [RTC-2026/2027 - IP050] ISTot depois do ICMSTot e antes do
 	// IBSCBSTot; totais de IBS/CBS e vNFTot. Mesma ordem do ProcMsaNFe
-	If lRtcIP050
+	// INICIO Wellington Santana 03/12/2026 - gate de vigencia, como no ProcMsaNFe versao 02
+	If lRefTribCo
 		DoISTot()
-		DoIBSCBSTot()
-		DogIBSTot()
-		DogIBSUFTot()
-		DogIBSMuTot()
-		DogIBSTotAttrib()
-		DogCBSTot()
-		DogMonTot()
-		DovNFTot()
 	EndIf
+	// FIM Wellington Santana 03/12/2026
+	DoIBSCBSTot()
+	DogIBSTot()
+	DogIBSUFTot()
+	DogIBSMuTot()
+	DogIBSTotAttrib()
+	DogCBSTot()
+	DogMonTot()
+	// INICIO Wellington Santana 03/12/2026 - gEstornoCred de TOTAL (355.29e), dentro do IBSCBSTot
+	If lRefTribCo
+		DogEstCTot()
+	EndIf
+	// FIM Wellington Santana 03/12/2026
+	DovNFTot()
+	// INICIO Wellington Santana 03/12/2026 - vProdLiqTot (326a) DEPOIS do vNFTot, fora do icms_Tot
+	If lRefTribCo
+		DovProdLiq()
+	EndIf
+	// FIM Wellington Santana 03/12/2026
 	// FIM Wellington Santana 27/11/2026
 	DoInfTransporte()
 	DoTransp()
@@ -142,6 +170,15 @@ Static Function MountTags()
 	DoDuplicata()
 	DoPag()
 	DoCard()
+	// INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] NT 2026.006 v1.00, Vinculacao com
+	// a Transacao de Pagamento (ProcMsaNFe versao 02). gPgtoVinc (398.50, 0-1) e filho direto de
+	// nota, antes do inf_Adic. Campos preparatorios (split payment 2027): so com a reforma vigente
+	// (MV_RTC55), para nao alterar o TXT antes da vigencia.
+	If lRefTribCo
+		DoGPgVinc()
+		DoGPgto()
+	EndIf
+	// FIM Wellington Santana 03/12/2026
 	DoInfAdic()
 	DoUsoCLivre()
 	DoUsoFLivre()
@@ -231,34 +268,29 @@ static function DoIde()
 	oIde:setAttributeValue("nNF"		,	retValueAttribute("infnfe:_ide:_nNF:text")		)
 	oIde:setAttributeValue("dhEmi"		,	retValueAttribute("infnfe:_ide:_dhEmi:text")		)
 	oIde:setAttributeValue("dhSaiEnt"	,	retValueAttribute("infnfe:_ide:_dhSaiEnt:text")	)
+	// INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] dPrevEntrega (NT 2025.002), como no
+	// ProcMsaNFe versao 02. Campo novo no meio do ide (muda o layout)
+	oIde:setAttributeValue("dPrevEntrega",	retValueAttribute("infnfe:_ide:_dPrevEntrega:text")	)
+	// FIM Wellington Santana 03/12/2026
 	oIde:setAttributeValue("tpNF"		,	iif(retValueAttribute("infnfe:_ide:_tpNF:text") $ '2', '0', retValueAttribute("infnfe:_ide:_tpNF:text")))
 	oIde:setAttributeValue("idDest"		,	retValueAttribute("infnfe:_ide:_idDest:text")		)
 	oIde:setAttributeValue("cMunFG"		,	cMunFG )
 	// INICIO Wellington Santana 27/11/2026 - [RTC-2026/2027 - IP050] cMunFGIBS, mesma regra do ProcMsaNFe
-	If lRtcIP050
-		oIde:setAttributeValue("cMunFGIBS"	,	EMPTY_VALUE )
-	EndIf
+	// ALTERADO Wellington Santana 03/12/2026 - PREMISSA-01 (ProcMsaNFe versao 02): le do XML
+	oIde:setAttributeValue("cMunFGIBS"	,	retValueAttribute("infnfe:_ide:_cMunFGIBS:text") )
 	// FIM Wellington Santana 27/11/2026
 	oIde:setAttributeValue("tpImp"		,	cTpImp )
 	oIde:setAttributeValue("tpEmis"		,	cTpEmis	)
 	oIde:setAttributeValue("cDV"		,	cDv )
 	oIde:setAttributeValue("tpAmb"		,	cTpAmb )
 	oIde:setAttributeValue("finNfe"		,	cFinNfe )
-	// INICIO Wellington Santana 27/11/2026 - [RTC-2026/2027 - IP050] tpNFDebito (finNFe 6) e
-	// tpNFCredito (finNFe 5): valor da nota autorizada, fallback F2_TPCOMPL/F1_TPCOMPL com 2 digitos
-	If lRtcIP050
-		If cFinNfe == "6"
-			oIde:setAttributeValue("tpNFDebito"	,	getTpCompl("tpNFDebito") )
-		Else
-			oIde:setAttributeValue("tpNFDebito"	,	EMPTY_VALUE )
-		EndIf
-		If cFinNfe == "5"
-			oIde:setAttributeValue("tpNFCredito",	getTpCompl("tpNFCredito") )
-		Else
-			oIde:setAttributeValue("tpNFCredito",	EMPTY_VALUE )
-		EndIf
-	EndIf
-	// FIM Wellington Santana 27/11/2026
+	// INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] PREMISSA-01 (ProcMsaNFe versao 02):
+	// o XML vem pronto do nfesefaz, que ja emite tpNFDebito/tpNFCredito com padl(aNota[11],2,'0') e
+	// gate lRefTribCo. O mapper apenas le; ir a SF1/SF2 (antigo getTpCompl) duplicaria a regra e
+	// quebraria o gate de vigencia.
+	oIde:setAttributeValue("tpNFDebito"	,	retValueAttribute("infnfe:_ide:_tpNFDebito:text")	)
+	oIde:setAttributeValue("tpNFCredito",	retValueAttribute("infnfe:_ide:_tpNFCredito:text")	)
+	// FIM Wellington Santana 03/12/2026
 	oIde:setAttributeValue("indFinal"	,	retValueAttribute("infnfe:_ide:_indFinal:text")	)
 	// INICIO Wellington Santana 22/11/2026 - [RTC-2026/2027 - Lote 4] indPres reflete a nota autorizada (XML);
 	// "0" mantido como fallback (regra Emerson Holanda 26/02/2021 - NT 2020.006)
@@ -319,44 +351,6 @@ static function getFinNfe()
 
 return cFinNfe
 
-/*/{Protheus.doc} getTpCompl
-Subtipo da nota de credito (tpNFCredito) ou de debito (tpNFDebito) para o IP050.
-
-[RTC-2026/2027 - IP050] Replicado do ProcMsaNFe/ProcRCOMsa:
-- prioriza o valor da nota autorizada (tag do XML), para o TXT nao divergir do XML transmitido;
-- fallback F2_TPCOMPL (saida) / F1_TPCOMPL (entrada);
-- formatado com 2 digitos (NT 2025.002 exige "07"; o campo TOTVS guarda "7").
-
-@type function
-@author Wellington Santana
-@since 27/11/2026
-@param cTagXml, character, nome da tag no ide do XML (tpNFDebito ou tpNFCredito)
-@return character, subtipo com 2 digitos ou vazio
-/*/
-static function getTpCompl(cTagXml)
-
-	local cTpCompl := ""
-
-	default cTagXml := ""
-
-	if !Empty(cTagXml)
-		cTpCompl := AllTrim(retValueAttribute("infnfe:_ide:_" + cTagXml + ":text"))
-	endIf
-
-	if Empty(cTpCompl)
-		if cTypeInv == DHL_NFE_INVOICE_INFLOW
-			cTpCompl := AllTrim(SF1->F1_TPCOMPL)
-		else
-			cTpCompl := AllTrim(SF2->F2_TPCOMPL)
-		endIf
-	endIf
-
-	if !Empty(cTpCompl)
-		cTpCompl := PadL(cTpCompl, 2, "0")
-	endIf
-
-return cTpCompl
-
 /**
  * Calculo do DV da NFe
  */
@@ -410,26 +404,44 @@ static function DoNfReferenciada()
 	local nI			:= 1
 	local nJ			:= 1
 	local cTpAmb		:= GetNewPar("ZZ_TPAMB", '2')
-	
+
 	local aAttribute	:=  retArrayAttribute("infnfe:_ide:_NFref:_refNFe")
-	
-	oNfReferenciada := MsafNFeTag():newMsafNFeTag("nfReferenciada")	
-	
+	// INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] chaves referenciadas como texto
+	local aChaves		:= {}
+	// FIM Wellington Santana 03/12/2026
+
+	oNfReferenciada := MsafNFeTag():newMsafNFeTag("nfReferenciada")
+
+	// INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] regra do DoAllRefDet do ProcMsaNFe
+	// versao 02 (Pablo Regis 02/12/2026), adaptada ao nfReferenciada do IP050. Com o DFeReferenciado
+	// do item desligado e o nfesefaz sem gerar <ide><NFRef> (cTpNota == '4' com a NT 2025.002
+	// vigente), a chave da nota de origem deixava de chegar ao TXT. Sem referencia no cabecalho, a
+	// chave passa a ser lida de <det><DFeReferenciado><chaveAcesso>. Com <ide><NFRef> a saida e a de
+	// hoje. MV_REFDET = .F. volta ao comportamento anterior sem recompilar.
+	for nI := 1 to len(aAttribute)
+		aAdd(aChaves, aAttribute[nI]:text)
+	next nI
+
+	if isEmpty(aChaves)
+		aChaves := getChvRefDet()
+	endIf
+	// FIM Wellington Santana 03/12/2026
+
 	if cTpAmb $ '1'
-		if isEmpty(aAttribute)
+		if isEmpty(aChaves)
 			oNfReferenciada:setAttributeValue("RefNFe","")
 		endIf
-			
-		for nI := 1 to len(aAttribute)
-			oNfReferenciada:setAttributeValue("RefNFe",aAttribute[nI]:text, .T.)
-			if len(aAttribute) > 1
+
+		for nI := 1 to len(aChaves)
+			oNfReferenciada:setAttributeValue("RefNFe",aChaves[nI], .T.)
+			if len(aChaves) > 1
 				for nJ := 1 to 18
 					oNfReferenciada:setAttributeValue("RefNFe",'', .T.)
 				next nJ
 			endif
 		next nI
-	else 	
-		if isEmpty(aAttribute)
+	else
+		if isEmpty(aChaves)
 			oNfReferenciada:setAttributeValue("RefNFe","")
 		else
 			oNfReferenciada:setAttributeValue("RefNFe","35150102836056006813550010000001151005553350")
@@ -439,6 +451,103 @@ static function DoNfReferenciada()
 	oIde:addElementNode(oNfReferenciada)
 
 return
+
+/*/{Protheus.doc} getChvRefDet
+Chaves de acesso distintas que o XmlNfeSef gravou no ITEM, em <det><DFeReferenciado><chaveAcesso>,
+para o nfReferenciada do cabecalho do IP050.
+
+Replica a coleta do DoAllRefDet do ProcMsaNFe versao 02 (Pablo Regis 02/12/2026):
+- o <DFeReferenciado> pode vir como OBJETO (devolucao: 1 por item) ou ARRAY (notas de ajuste);
+- o <chaveAcesso> pode vir repetido dentro do mesmo <DFeReferenciado>;
+- itens diferentes costumam apontar para a mesma NF de origem: chaves repetidas sao descartadas;
+- MV_REFDET = .F. desliga a regra (devolve vazio). O parametro pode estar cadastrado como
+  caractere, por isso a defesa de tipo.
+
+@type function
+@author Wellington Santana
+@since 03/12/2026
+@return array, chaves de acesso distintas (vazio quando nao houver ou com MV_REFDET desligado)
+/*/
+static function getChvRefDet()
+
+	local aDet		:= {}
+	local aChaves	:= {}
+	local nI		:= 0
+	local nJ		:= 0
+	local nK		:= 0
+	local nQtdRef	:= 0
+	local nQtdChv	:= 0
+	local cPathRef	:= ""
+	local cPathChv	:= ""
+	local cChave	:= ""
+	local xRefDet	:= GetNewPar("MV_REFDET", .T.)
+	local lRefDet	:= .T.
+
+	private oDetNfe	:= nil	// Private: lido via Type()/fTypeVar e macro
+
+	Do Case
+		Case ValType(xRefDet) == "L"
+			lRefDet := xRefDet
+		Case ValType(xRefDet) == "C"
+			lRefDet := allTrim(upper(xRefDet)) $ "T|.T.|S|1"
+	EndCase
+
+	if !lRefDet
+		return aChaves
+	endIf
+
+	aDet := retArrayAttribute("infNfe:_det")
+
+	for nI := 1 to len(aDet)
+
+		oDetNfe := aDet[nI]
+		nQtdRef := 0
+
+		Do Case
+			Case fTypeVar("oDetNfe:_DFeReferenciado") == "A"
+				nQtdRef := len(oDetNfe:_DFeReferenciado)
+			Case fTypeVar("oDetNfe:_DFeReferenciado") == "O"
+				nQtdRef := 1
+		EndCase
+
+		for nJ := 1 to nQtdRef
+
+			if fTypeVar("oDetNfe:_DFeReferenciado") == "A"
+				cPathRef := "oDetNfe:_DFeReferenciado[" + cValToChar(nJ) + "]"
+			else
+				cPathRef := "oDetNfe:_DFeReferenciado"
+			endIf
+
+			nQtdChv := 0
+
+			Do Case
+				Case fTypeVar(cPathRef + ":_chaveAcesso") == "A"
+					nQtdChv := len(&(cPathRef + ":_chaveAcesso"))
+				Case fTypeVar(cPathRef + ":_chaveAcesso") == "O"
+					nQtdChv := 1
+			EndCase
+
+			for nK := 1 to nQtdChv
+
+				if fTypeVar(cPathRef + ":_chaveAcesso") == "A"
+					cPathChv := cPathRef + ":_chaveAcesso[" + cValToChar(nK) + "]"
+				else
+					cPathChv := cPathRef + ":_chaveAcesso"
+				endIf
+
+				cChave := allTrim(validTagValue(cPathChv + ":text"))
+
+				if empty(cChave) .or. aScan(aChaves, {|x| x == cChave}) > 0
+					loop
+				endIf
+
+				aAdd(aChaves, cChave)
+
+			next nK
+		next nJ
+	next nI
+
+return aChaves
 
 
 /**
@@ -1496,20 +1605,21 @@ static function DoEXTIPI()
 	
 	//NT 2015/003
 	oEXTIPI:setAttributeValue("CEST"		,validTagValue("oDetProd:_prod:_CEST:text"))
-	
+	// INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] tpCredPresIBSZFM antes do EXTIPI,
+	// como no ProcMsaNFe versao 02. Campo novo no meio do bloco (muda o layout)
+	oEXTIPI:setAttributeValue("tpCredPresIBSZFM"	,validTagValue("oDetProd:_prod:_tpCredPresIBSZFM:text"))
+	// FIM Wellington Santana 03/12/2026
+
 	oEXTIPI:setAttributeValue("EXTIPI"		,validTagValue("oDetProd:_prod:_EXTIPI:text"))
 	oEXTIPI:setAttributeValue("CFOP"		,validTagValue("oDetProd:_prod:_CFOP:text"))
 	oEXTIPI:setAttributeValue("uCom"		,validTagValue("oDetProd:_prod:_uCom:text"))
 	oEXTIPI:setAttributeValue("qCom"		,validTagValue("oDetProd:_prod:_qCom:text"))
 	oEXTIPI:setAttributeValue("vUnCom"		,validTagValue("oDetProd:_prod:_vUnCom:text"))
 	oEXTIPI:setAttributeValue("vProd"		,validTagValue("oDetProd:_prod:_vProd:text"))
-	// INICIO Wellington Santana 27/11/2026 - [RTC-2026/2027 - IP050] vUnComLiq e vProdLiq entre vProd e
-	// cEANTrib (ordem da NT). vProdLiq = vUnComLiq x qCom (rejeicao 1279). Mesma regra do ProcMsaNFe
-	If lRtcIP050
-		oEXTIPI:setAttributeValue("vUnComLiq"	,validTagValue("oDetProd:_prod:_vUnComLiq:text"))
-		oEXTIPI:setAttributeValue("vProdLiq"	,validTagValue("oDetProd:_prod:_vProdLiq:text"))
-	EndIf
-	// FIM Wellington Santana 27/11/2026
+	// INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] vUnComLiq/vProdLiq REMOVIDOS deste
+	// bloco (ProcMsaNFe versao 02). Leiaute DFe 4.19: vao no bloco nomeado sequencia_XML_liq (110.01),
+	// ultimo elemento do prod - ver DoSeqLiq(), chamado no DoDetProd().
+	// FIM Wellington Santana 03/12/2026
 	oEXTIPI:setAttributeValue("cEANTrib"	,validTagValue("oDetProd:_prod:_eantrib:text"))
 	oEXTIPI:setAttributeValue("uTrib"		,validTagValue("oDetProd:_prod:_uCom:text"))
 	oEXTIPI:setAttributeValue("qTrib"		,validTagValue("oDetProd:_prod:_qCom:text"))
@@ -3078,6 +3188,13 @@ static function DoDetProd()
 		DoDetExport()
 		DoExportInd()
 		DoXPed()
+		// INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] bloco 110.01 sequencia_XML_liq
+		// como ULTIMO elemento do prod (leiaute DFe 4.19, ProcMsaNFe versao 02). No IP050 o xPed e o
+		// ultimo oProd:addElementNode() do item (prod_especifico pendura em oItem_nota)
+		If lRefTribCo
+			DoSeqLiq()
+		EndIf
+		// FIM Wellington Santana 03/12/2026
 		DoProdEspecifico()
 		DoVeicProd()
 		DoMedicamento()
@@ -3091,10 +3208,14 @@ static function DoDetProd()
 		DoInfAdicionais()
 		// INICIO Wellington Santana 27/11/2026 - [RTC-2026/2027 - IP050] vItem e DFeReferenciado
 		// (DFeReferenciado vem depois do vItem no item - NT). Mesma ordem do ProcMsaNFe
-		If lRtcIP050
-			DovItem()
-			DoDFeReferenciado()
+		DovItem()
+		// INICIO Wellington Santana 03/12/2026 - DFeReferenciado do item desligado, como no
+		// ProcMsaNFe versao 02 (retirado em 01/12/2026 a pedido da Daniela). A chave de origem
+		// passa a ir no nfReferenciada do cabecalho - ver DoNfReferenciada()
+		If lRefTribCo .And. .F.
+			DoDfeRef()
 		EndIf
+		// FIM Wellington Santana 03/12/2026
 		// FIM Wellington Santana 27/11/2026
 		DoDocSerie()
 	next nI
@@ -3159,11 +3280,10 @@ return aAttribute
 **/
 static function DoAllTaxes()
 	DoICMS(oDetProd)
-	// INICIO Wellington Santana 27/11/2026 - [RTC-2026/2027 - IP050] ICMSPrevistoPagtoAntecip (debito 06)
-	If lRtcIP050
-		DoICMSPrevAntecip()
-	EndIf
-	// FIM Wellington Santana 27/11/2026
+	// INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] o DoICMSPrev() SAIU daqui.
+	// Leiaute DFe 4.19 (ProcMsaNFe versao 02): o ICMS_Previsto (245b.01) e o ULTIMO bloco do grupo
+	// ICMS; chamado aqui saia como PRIMEIRO filho. Foi para depois do DoSn900Credito().
+	// FIM Wellington Santana 03/12/2026
 	DoIcms00(oDetProd)
 	DoIcms10()
 	DoIcms20()
@@ -3193,6 +3313,12 @@ static function DoAllTaxes()
 	DoSn900Icms()
 	DoSTSn900Icms()
 	DoSn900Credito()
+	// INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] ICMS_Previsto (245b.01) como ULTIMO
+	// bloco do grupo ICMS, antes do DoIcmsUfDest() (que pendura em oImpostos). Debito 06
+	If lRefTribCo
+		DoICMSPrev()
+	EndIf
+	// FIM Wellington Santana 03/12/2026
 	DoIcmsUfDest()
 	DoIPI()
 	DoIpiTrib()
@@ -3225,40 +3351,61 @@ static function DoAllTaxes()
 	DoISSQN()
 	// INICIO Wellington Santana 27/11/2026 - [RTC-2026/2027 - IP050] IS entre COFINS/ISSQN e IBSCBS
 	// (ordem da NT) e cadeia IBSCBS completa, na mesma ordem do ProcMsaNFe
-	If lRtcIP050
+	// INICIO Wellington Santana 03/12/2026 - gate de vigencia e sub-bloco seqSeletivo (324.04)
+	// do IS, como no ProcMsaNFe versao 02
+	If lRefTribCo
 		DoIS()
-		DoIBSCBS()
-		DoSIBSCBS()
-		DogIBSCBS()
-		DogIBSUF()
-		DogIBSUFDif()
-		DogIBSUFDevTrib()
-		DogIBSUFRed()
-		DogIBSMu()
-		DogIBSMuDif()
-		DogIBSMuDevTrib()
-		DogIBSMuRed()
-		DogCBS()
-		DogCBSDif()
-		DogCBSDevTrib()
-		DogCBSRed()
-		DogTribRegular()
-		DogIBSCredPres()
-		DogCBSCredPres()
-		DogTribCompraGov()
-		DogIBSCBSMon()
-		DogMonPadrao()
-		DogMonReten()
-		DogMonRet()
-		DogMonDif()
-		DogIBCBMonAttrib()
-		DogTransfCred()
-		DogCredPresIBSZFM()
-		// gAjusteCompet (debito 03) e gEstornoCred (debito 07): dependem de oSeqXML apontar para
-		// sequencia_XML_IBSCBS, por isso ficam no fim da cadeia, junto com os irmaos do gIBSCBS
-		DogAjusteCompet()
-		DogEstornoCred()
+		DoSeqSel()
 	EndIf
+	// FIM Wellington Santana 03/12/2026
+	DoIBSCBS()
+	DoSIBSCBS()
+	DogIBSCBS()
+	DogIBSUF()
+	DogIBSUFDif()
+	DogIBSUFDevTrib()
+	DogIBSUFRed()
+	DogIBSMu()
+	DogIBSMuDif()
+	DogIBSMuDevTrib()
+	DogIBSMuRed()
+	DogCBS()
+	DogCBSDif()
+	DogCBSDevTrib()
+	DogCBSRed()
+	DogTribRegular()
+	DogTribCompraGov()
+	DogIBSCBSMon()
+	// INICIO Wellington Santana 03/12/2026 - subarvore monofasica reformulada no leiaute DFe 4.19
+	// (ProcMsaNFe versao 02). gMonoPadrao/gMonoReten/gMonoRet passam a viver dentro de
+	// gIBSMonoAdRem/gIBSMonoAdValorem/gCBSMonoAdRem/gCBSMonoAdValorem, sob os wrappers
+	// sequencia_XML_IBSMono e sequencia_XML_CBSMono. O gMonoDif foi REMOVIDO do leiaute e
+	// substituido pelo gpBioDiferenca.
+	DoSIBSMono()
+	DogIBSMonR()
+	DogIBSMonV()
+	DoSCBSMono()
+	DogCBSMonR()
+	DogCBSMonV()
+	// FIM Wellington Santana 03/12/2026
+	DogIBCBMonAttrib()
+	DogTransfCred()
+	// gAjusteCompet (debito 03): CG do sequencia_XML_IBSCBS (oSeqXML).
+	// gEstornoCred (debito 07): filho direto do IBSCBS, depois do sequencia_XML_IBSCBS_fim.
+	// Wellington Santana 03/12/2026 - gate de vigencia, como no ProcMsaNFe versao 02
+	If lRefTribCo
+		DogAjuComp()
+		DogEstCred()
+	EndIf
+	// INICIO Wellington Santana 03/12/2026 - credito presumido reposicionado (leiaute DFe 4.19,
+	// ProcMsaNFe versao 02): sequencia_XML_cred_pres, filho do IBSCBS e DEPOIS do gEstornoCred;
+	// gIBSCredPres/gCBSCredPres dentro do gCredPresOper, gCredPresIBSZFM como CG alternativo.
+	DoSCrdPres()
+	DogCPresOp()
+	DogIBSCredPres()
+	DogCBSCredPres()
+	DogCPresZF()
+	// FIM Wellington Santana 03/12/2026
 	// FIM Wellington Santana 27/11/2026
 	DoImpostoDevol()
 	DoIpiDevol()
@@ -3647,7 +3794,7 @@ Return Type(cVar)
 * INICIO Wellington Santana 27/11/2026 - [RTC-2026/2027 - IP050]
 * Grupos da Reforma Tributaria (IBS, CBS e IS) replicados do ProcMsaNFe,
 * na versao corrigida do Lote 4 (ProcRCOMsa 22/11/2026).
-* So sao chamados com ZZ_RTCIP50 = .T. (ver ProcRSymbMsa e MountTags):
+* Gerados sempre (ZZ_RTCIP50 retirado em 03/12/2026 - Wellington Santana):
 * incluir estes grupos muda o layout posicional do IP050 lido pelo SAP.
 * Adaptacoes ao IP050:
 * - vItem e DFeReferenciado ficam sob "item_nota" (no IP050 o "det" so leva o nItem);
@@ -3944,9 +4091,47 @@ static function DogTribRegular()
 			  
 return
 
+/*
+* INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] credito presumido reposicionado
+* conforme o leiaute DFe 4.19 (ProcMsaNFe versao 02). Arvore no nivel do IBSCBS:
+*
+*   IBSCBS
+*     sequencia_XML_IBSCBS ...
+*     gEstornoCred
+*     sequencia_XML_cred_pres
+*       gCredPresOper [CG] -> gIBSCredPres, gCBSCredPres
+*       gCredPresIBSZFM [CG]
+*
+* Os caminhos de leitura do XML seguem inalterados: os blocos sequencia_XML_* existem so no TXT.
+*/
+
+/**
+* Instancia o objeto que representa a tag "sequencia_XML_cred_pres"
+**/
+static function DoSCrdPres()
+
+	oSCredPres := MsafNFeTag():newMsafNFeTag("sequencia_XML_cred_pres")
+
+	oIBSCBS:addElementNode(oSCredPres)
+
+return
+
+/**
+* Instancia o objeto que representa a tag "gCredPresOper"
+**/
+static function DogCPresOp()
+
+	ogCredPresOper := MsafNFeTag():newMsafNFeTag("gCredPresOper")
+
+	oSCredPres:addElementNode(ogCredPresOper)
+
+return
+
 /**
 * Instancia o objeto que representa a tag "gIBSCredPres"
-**/ 
+* ALTERADO Wellington Santana 03/12/2026 - pai passou de ogIBSCBS para ogCredPresOper; pCredPres
+* desligado, como no ProcMsaNFe versao 02
+**/
 static function DogIBSCredPres()
 	
 	local cTax			:= "IBSCBS"
@@ -3956,17 +4141,19 @@ static function DogIBSCredPres()
 	ogIBSCredPres := MsafNFeTag():newMsafNFeTag("gIBSCredPres")
 
 	ogIBSCredPres:setAttributeValue("cCredPres",retValTax(cTax,cAliq, oDetProd, "cCredPres","tributo:_gIBSCBS:_gIBSCredPres",lFormatZero))
-	ogIBSCredPres:setAttributeValue("pCredPres",retValTax(cTax,cAliq, oDetProd, "pCredPres","tributo:_gIBSCBS:_gIBSCredPres"))
+	// ogIBSCredPres:setAttributeValue("pCredPres",retValTax(cTax,cAliq, oDetProd, "pCredPres","tributo:_gIBSCBS:_gIBSCredPres"))
 	ogIBSCredPres:setAttributeValue("vCredPres",retValTax(cTax,cAliq, oDetProd, "vCredPres","tributo:_gIBSCBS:_gIBSCredPres"))
 	ogIBSCredPres:setAttributeValue("vCredPresCondSus",retValTax(cTax,cAliq, oDetProd, "vCredPresCondSus","tributo:_gIBSCBS:_gIBSCredPres"))
-	
-	ogIBSCBS:addElementNode(ogIBSCredPres)
-	
+
+	ogCredPresOper:addElementNode(ogIBSCredPres)
+
 return
 
 /**
 * Instancia o objeto que representa a tag "gCBSCredPres"
-**/ 
+* ALTERADO Wellington Santana 03/12/2026 - pai passou de ogIBSCBS para ogCredPresOper; pCredPres
+* desligado, como no ProcMsaNFe versao 02
+**/
 static function DogCBSCredPres()
 	
 	local cTax			:= "IBSCBS"
@@ -3976,13 +4163,14 @@ static function DogCBSCredPres()
 	ogCBSCredPres := MsafNFeTag():newMsafNFeTag("gCBSCredPres")
 
 	ogCBSCredPres:setAttributeValue("cCredPres",retValTax(cTax,cAliq, oDetProd, "cCredPres","tributo:_gIBSCBS:_gCBSCredPres",lFormatZero))
-	ogCBSCredPres:setAttributeValue("pCredPres",retValTax(cTax,cAliq, oDetProd, "pCredPres","tributo:_gIBSCBS:_gCBSCredPres"))
+	// ogCBSCredPres:setAttributeValue("pCredPres",retValTax(cTax,cAliq, oDetProd, "pCredPres","tributo:_gIBSCBS:_gCBSCredPres"))
 	ogCBSCredPres:setAttributeValue("vCredPres",retValTax(cTax,cAliq, oDetProd, "vCredPres","tributo:_gIBSCBS:_gCBSCredPres"))
 	ogCBSCredPres:setAttributeValue("vCredPresCondSus",retValTax(cTax,cAliq, oDetProd, "vCredPresCondSus","tributo:_gIBSCBS:_gCBSCredPres"))
-	
-	ogIBSCBS:addElementNode(ogCBSCredPres)
-	
+
+	ogCredPresOper:addElementNode(ogCBSCredPres)
+
 return
+/* FIM Wellington Santana 03/12/2026 */
  
 /**
 * Instancia o objeto que representa a tag "gTribCompraGov"
@@ -4015,85 +4203,215 @@ static function DogIBSCBSMon()
 	oSeqXML:addElementNode(ogIBSCBSMon)
  
 return
+/*
+* INICIO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] replicado do ProcMsaNFe versao 02
+* (Pablo Regis 27/11/2026) - tributacao monofasica reformulada no leiaute
+* DFe 4.19 (NT 2025.002-RTC v1.50/v1.51, publicacao 22/09/2026).
+*
+* O gMonoPadrao/gMonoReten/gMonoRet deixaram de ser filhos diretos do
+* gIBSCBSMono. A arvore passou a ser:
+*
+*   gIBSCBSMono (324.84)
+*     sequencia_XML_IBSMono (324.85)
+*       gIBSMonoAdRem     (324.85a) [CG]
+*       gIBSMonoAdValorem (324.90)  [CG]
+*     sequencia_XML_CBSMono (324.95)
+*       gCBSMonoAdRem     (324.95a) [CG]
+*       gCBSMonoAdValorem (324.100) [CG]
+*     vTotIBSMonoItem (324.105a); vTotCBSMonoItem (324.105b)
+*
+* Cada um dos quatro subgrupos tem os seus proprios gMonoPadrao, gMonoReten,
+* gMonoRet e gpBioDiferenca, com campos DIFERENTES entre Ad Rem e Ad Valorem.
+* O gMonoDif (diferimento) foi REMOVIDO e substituido pelo gpBioDiferenca.
+*
+* Os blocos sequencia_XML_* existem so no TXT: no XML o gIBSMonoAdRem e filho
+* direto do gIBSCBSMono. Por isso os caminhos de leitura abaixo pulam o
+* wrapper, no mesmo padrao que o gIBSCBS usa sob o sequencia_XML_IBSCBS.
+*
+* ATENCAO - unica premissa em aberto: a PREMISSA-01 do plano cobre as tags da
+* NT 2026.008, mas NAO a reformulacao monofasica. Os caminhos
+* "tributo:_gIBSCBSMono:_<subgrupo>:_<bloco>" seguem o XML oficial e precisam
+* ser confirmados contra um XML real do nfesefaz. Se o pacote TOTVS entregar a
+* arvore achatada, muda so o cNode de cada leitura.
+*/
 
 /**
-* Instancia o objeto que representa a tag "gMonoPadrao"
-**/ 
-static function DogMonPadrao()
-	
+* Instancia o objeto que representa a tag "sequencia_XML_IBSMono" (324.85)
+**/
+static function DoSIBSMono()
+
+	oSIBSMono := MsafNFeTag():newMsafNFeTag("sequencia_XML_IBSMono")
+
+	ogIBSCBSMon:addElementNode(oSIBSMono)
+
+return
+
+/**
+* Instancia o objeto que representa a tag "gIBSMonoAdRem" (324.85a) e os seus
+* subgrupos gMonoPadrao (324.86), gMonoReten (324.87), gMonoRet (324.88) e
+* gpBioDiferenca (324.89)
+**/
+static function DogIBSMonR()
+
 	local cTax		:= "IBSCBS"
 	local cAliq		:= ""
-	
+	local cNode		:= "tributo:_gIBSCBSMono:_gIBSMonoAdRem"
+
+	ogIBSMonoAdRem := MsafNFeTag():newMsafNFeTag("gIBSMonoAdRem")
+
 	ogMonPadrao := MsafNFeTag():newMsafNFeTag("gMonoPadrao")
- 
-	ogMonPadrao:setAttributeValue("qBCMono",retValTax(cTax,cAliq, oDetProd, "qBCMono","tributo:_gMonoPadrao"))
-	ogMonPadrao:setAttributeValue("adRemIBS",retValTax(cTax,cAliq, oDetProd, "adRemIBS","tributo:_gMonoPadrao"))
-	ogMonPadrao:setAttributeValue("adRemCBS",retValTax(cTax,cAliq, oDetProd, "adRemCBS","tributo:_gMonoPadrao"))
-	ogMonPadrao:setAttributeValue("vIBSMono",retValTax(cTax,cAliq, oDetProd, "vIBSMono","tributo:_gMonoPadrao"))
-	ogMonPadrao:setAttributeValue("vCBSMono",retValTax(cTax,cAliq, oDetProd, "vCBSMono","tributo:_gMonoPadrao"))
+	ogMonPadrao:setAttributeValue("qBCMono"		,retValTax(cTax,cAliq, oDetProd, "qBCMono"		,cNode+":_gMonoPadrao"))
+	ogMonPadrao:setAttributeValue("adRemIBS"	,retValTax(cTax,cAliq, oDetProd, "adRemIBS"		,cNode+":_gMonoPadrao"))
+	ogMonPadrao:setAttributeValue("vIBSMono"	,retValTax(cTax,cAliq, oDetProd, "vIBSMono"		,cNode+":_gMonoPadrao"))
+	ogIBSMonoAdRem:addElementNode(ogMonPadrao)
 
-	ogIBSCBSMon:addElementNode(ogMonPadrao)
-	
-return
-
-/**
-* Instancia o objeto que representa a tag "gMonoReten"
-**/ 
-static function DogMonReten()
-	
-	local cTax		:= "IBSCBS"
-	local cAliq		:= ""
-	
 	ogMonReten := MsafNFeTag():newMsafNFeTag("gMonoReten")
- 
-	ogMonReten:setAttributeValue("qBCMonoReten",retValTax(cTax,cAliq, oDetProd, "qBCMonoReten","tributo:_gMonoReten"))
-	ogMonReten:setAttributeValue("adRemIBSReten",retValTax(cTax,cAliq, oDetProd, "adRemIBSReten","tributo:_gMonoReten"))
-	ogMonReten:setAttributeValue("vIBSMonoReten",retValTax(cTax,cAliq, oDetProd, "vIBSMonoReten","tributo:_gMonoReten"))
-	ogMonReten:setAttributeValue("adRemCBSReten",retValTax(cTax,cAliq, oDetProd, "adRemCBSReten","tributo:_gMonoReten"))
-	ogMonReten:setAttributeValue("vCBSMonoReten",retValTax(cTax,cAliq, oDetProd, "vCBSMonoReten","tributo:_gMonoReten"))
+	ogMonReten:setAttributeValue("qBCMonoReten"	,retValTax(cTax,cAliq, oDetProd, "qBCMonoReten"	,cNode+":_gMonoReten"))
+	ogMonReten:setAttributeValue("adRemIBSReten",retValTax(cTax,cAliq, oDetProd, "adRemIBSReten",cNode+":_gMonoReten"))
+	ogMonReten:setAttributeValue("vIBSMonoReten",retValTax(cTax,cAliq, oDetProd, "vIBSMonoReten",cNode+":_gMonoReten"))
+	ogIBSMonoAdRem:addElementNode(ogMonReten)
 
-	ogIBSCBSMon:addElementNode(ogMonReten)
-	
-return
-
-/**
-* Instancia o objeto que representa a tag "gMonoRet"
-**/ 
-static function DogMonRet()
-	
-	local cTax		:= "IBSCBS"
-	local cAliq		:= ""
-	
 	ogMonRet := MsafNFeTag():newMsafNFeTag("gMonoRet")
- 
-	ogMonRet:setAttributeValue("qBCMonoRet",retValTax(cTax,cAliq, oDetProd, "qBCMonoRet","tributo:_gMonoRet"))
-	ogMonRet:setAttributeValue("adRemIBSRet",retValTax(cTax,cAliq, oDetProd, "adRemIBSRet","tributo:_gMonoRet"))
-	ogMonRet:setAttributeValue("vIBSMonoRet",retValTax(cTax,cAliq, oDetProd, "vIBSMonoRet","tributo:_gMonoRet"))
-	ogMonRet:setAttributeValue("adRemCBSRet",retValTax(cTax,cAliq, oDetProd, "adRemCBSRet","tributo:_gMonoRet"))
-	ogMonRet:setAttributeValue("vCBSMonoRet",retValTax(cTax,cAliq, oDetProd, "vCBSMonoRet","tributo:_gMonoRet"))
+	ogMonRet:setAttributeValue("vIBSMonoRet"	,retValTax(cTax,cAliq, oDetProd, "vIBSMonoRet"	,cNode+":_gMonoRet"))
+	ogIBSMonoAdRem:addElementNode(ogMonRet)
 
-	ogIBSCBSMon:addElementNode(ogMonRet)
-	
+	ogpBioDif := MsafNFeTag():newMsafNFeTag("gpBioDiferenca")
+	ogpBioDif:setAttributeValue("qBCBioComb"	,retValTax(cTax,cAliq, oDetProd, "qBCBioComb"	,cNode+":_gpBioDiferenca"))
+	ogpBioDif:setAttributeValue("vIBSDiferenca"	,retValTax(cTax,cAliq, oDetProd, "vIBSDiferenca",cNode+":_gpBioDiferenca"))
+	ogIBSMonoAdRem:addElementNode(ogpBioDif)
+
+	oSIBSMono:addElementNode(ogIBSMonoAdRem)
+
 return
 
 /**
-* Instancia o objeto que representa a tag "gMonoDif"
-**/ 
-static function DogMonDif()
-	
+* Instancia o objeto que representa a tag "gIBSMonoAdValorem" (324.90) e os
+* seus subgrupos gMonoPadrao (324.91), gMonoReten (324.92), gMonoRet (324.93)
+* e gpBioDiferenca (324.94)
+**/
+static function DogIBSMonV()
+
 	local cTax		:= "IBSCBS"
 	local cAliq		:= ""
-	
-	ogMonDif := MsafNFeTag():newMsafNFeTag("gMonoDif")
- 
-	ogMonDif:setAttributeValue("pDifIBS",retValTax(cTax,cAliq, oDetProd, "pDifIBS","tributo:_gMonoDif"))
-	ogMonDif:setAttributeValue("vIBSMonoDif",retValTax(cTax,cAliq, oDetProd, "vIBSMonoDif","tributo:_gMonoDif"))
-	ogMonDif:setAttributeValue("pDifCBS",retValTax(cTax,cAliq, oDetProd, "pDifCBS","tributo:_gMonoDif"))
-	ogMonDif:setAttributeValue("vCBSMonoDif",retValTax(cTax,cAliq, oDetProd, "vCBSMonoDif","tributo:_gMonoDif"))
-	
-	ogIBSCBSMon:addElementNode(ogMonDif)
-	
+	local cNode		:= "tributo:_gIBSCBSMono:_gIBSMonoAdValorem"
+
+	ogIBSMonoAdVal := MsafNFeTag():newMsafNFeTag("gIBSMonoAdValorem")
+
+	ogMonPadrao := MsafNFeTag():newMsafNFeTag("gMonoPadrao")
+	ogMonPadrao:setAttributeValue("vBCMono"		,retValTax(cTax,cAliq, oDetProd, "vBCMono"		,cNode+":_gMonoPadrao"))
+	ogMonPadrao:setAttributeValue("pAliqMonoUF"	,retValTax(cTax,cAliq, oDetProd, "pAliqMonoUF"	,cNode+":_gMonoPadrao"))
+	ogMonPadrao:setAttributeValue("vIBSMonoUF"	,retValTax(cTax,cAliq, oDetProd, "vIBSMonoUF"	,cNode+":_gMonoPadrao"))
+	ogMonPadrao:setAttributeValue("pAliqMonoMun",retValTax(cTax,cAliq, oDetProd, "pAliqMonoMun"	,cNode+":_gMonoPadrao"))
+	ogMonPadrao:setAttributeValue("vIBSMonoMun"	,retValTax(cTax,cAliq, oDetProd, "vIBSMonoMun"	,cNode+":_gMonoPadrao"))
+	ogMonPadrao:setAttributeValue("vIBSMono"	,retValTax(cTax,cAliq, oDetProd, "vIBSMono"		,cNode+":_gMonoPadrao"))
+	ogIBSMonoAdVal:addElementNode(ogMonPadrao)
+
+	ogMonReten := MsafNFeTag():newMsafNFeTag("gMonoReten")
+	ogMonReten:setAttributeValue("vBCMonoReten"	 ,retValTax(cTax,cAliq, oDetProd, "vBCMonoReten"	 ,cNode+":_gMonoReten"))
+	ogMonReten:setAttributeValue("pAliqMonoReten",retValTax(cTax,cAliq, oDetProd, "pAliqMonoReten",cNode+":_gMonoReten"))
+	ogMonReten:setAttributeValue("vIBSMonoReten" ,retValTax(cTax,cAliq, oDetProd, "vIBSMonoReten" ,cNode+":_gMonoReten"))
+	ogIBSMonoAdVal:addElementNode(ogMonReten)
+
+	ogMonRet := MsafNFeTag():newMsafNFeTag("gMonoRet")
+	ogMonRet:setAttributeValue("vIBSMonoRet"	,retValTax(cTax,cAliq, oDetProd, "vIBSMonoRet"	,cNode+":_gMonoRet"))
+	ogIBSMonoAdVal:addElementNode(ogMonRet)
+
+	ogpBioDif := MsafNFeTag():newMsafNFeTag("gpBioDiferenca")
+	ogpBioDif:setAttributeValue("qBCBioComb"	,retValTax(cTax,cAliq, oDetProd, "qBCBioComb"	,cNode+":_gpBioDiferenca"))
+	ogpBioDif:setAttributeValue("vIBSDiferenca"	,retValTax(cTax,cAliq, oDetProd, "vIBSDiferenca",cNode+":_gpBioDiferenca"))
+	ogIBSMonoAdVal:addElementNode(ogpBioDif)
+
+	oSIBSMono:addElementNode(ogIBSMonoAdVal)
+
 return
+
+/**
+* Instancia o objeto que representa a tag "sequencia_XML_CBSMono" (324.95)
+**/
+static function DoSCBSMono()
+
+	oSCBSMono := MsafNFeTag():newMsafNFeTag("sequencia_XML_CBSMono")
+
+	ogIBSCBSMon:addElementNode(oSCBSMono)
+
+return
+
+/**
+* Instancia o objeto que representa a tag "gCBSMonoAdRem" (324.95a) e os seus
+* subgrupos gMonoPadrao (324.96), gMonoReten (324.97), gMonoRet (324.98) e
+* gpBioDiferenca (324.99)
+**/
+static function DogCBSMonR()
+
+	local cTax		:= "IBSCBS"
+	local cAliq		:= ""
+	local cNode		:= "tributo:_gIBSCBSMono:_gCBSMonoAdRem"
+
+	ogCBSMonoAdRem := MsafNFeTag():newMsafNFeTag("gCBSMonoAdRem")
+
+	ogMonPadrao := MsafNFeTag():newMsafNFeTag("gMonoPadrao")
+	ogMonPadrao:setAttributeValue("qBCMono"		,retValTax(cTax,cAliq, oDetProd, "qBCMono"		,cNode+":_gMonoPadrao"))
+	ogMonPadrao:setAttributeValue("adRemCBS"	,retValTax(cTax,cAliq, oDetProd, "adRemCBS"		,cNode+":_gMonoPadrao"))
+	ogMonPadrao:setAttributeValue("vCBSMono"	,retValTax(cTax,cAliq, oDetProd, "vCBSMono"		,cNode+":_gMonoPadrao"))
+	ogCBSMonoAdRem:addElementNode(ogMonPadrao)
+
+	ogMonReten := MsafNFeTag():newMsafNFeTag("gMonoReten")
+	ogMonReten:setAttributeValue("qBCMonoReten"	,retValTax(cTax,cAliq, oDetProd, "qBCMonoReten"	,cNode+":_gMonoReten"))
+	ogMonReten:setAttributeValue("adRemCBSReten",retValTax(cTax,cAliq, oDetProd, "adRemCBSReten",cNode+":_gMonoReten"))
+	ogMonReten:setAttributeValue("vCBSMonoReten",retValTax(cTax,cAliq, oDetProd, "vCBSMonoReten",cNode+":_gMonoReten"))
+	ogCBSMonoAdRem:addElementNode(ogMonReten)
+
+	ogMonRet := MsafNFeTag():newMsafNFeTag("gMonoRet")
+	ogMonRet:setAttributeValue("vCBSMonoRet"	,retValTax(cTax,cAliq, oDetProd, "vCBSMonoRet"	,cNode+":_gMonoRet"))
+	ogCBSMonoAdRem:addElementNode(ogMonRet)
+
+	ogpBioDif := MsafNFeTag():newMsafNFeTag("gpBioDiferenca")
+	ogpBioDif:setAttributeValue("qBCBioComb"	,retValTax(cTax,cAliq, oDetProd, "qBCBioComb"	,cNode+":_gpBioDiferenca"))
+	ogpBioDif:setAttributeValue("vCBSDiferenca"	,retValTax(cTax,cAliq, oDetProd, "vCBSDiferenca",cNode+":_gpBioDiferenca"))
+	ogCBSMonoAdRem:addElementNode(ogpBioDif)
+
+	oSCBSMono:addElementNode(ogCBSMonoAdRem)
+
+return
+
+/**
+* Instancia o objeto que representa a tag "gCBSMonoAdValorem" (324.100) e os
+* seus subgrupos gMonoPadrao (324.101), gMonoReten (324.102), gMonoRet
+* (324.103) e gpBioDiferenca (324.104)
+**/
+static function DogCBSMonV()
+
+	local cTax		:= "IBSCBS"
+	local cAliq		:= ""
+	local cNode		:= "tributo:_gIBSCBSMono:_gCBSMonoAdValorem"
+
+	ogCBSMonoAdVal := MsafNFeTag():newMsafNFeTag("gCBSMonoAdValorem")
+
+	ogMonPadrao := MsafNFeTag():newMsafNFeTag("gMonoPadrao")
+	ogMonPadrao:setAttributeValue("vBCMono"		,retValTax(cTax,cAliq, oDetProd, "vBCMono"		,cNode+":_gMonoPadrao"))
+	ogMonPadrao:setAttributeValue("pAliqMonoCBS",retValTax(cTax,cAliq, oDetProd, "pAliqMonoCBS"	,cNode+":_gMonoPadrao"))
+	ogMonPadrao:setAttributeValue("vCBSMono"	,retValTax(cTax,cAliq, oDetProd, "vCBSMono"		,cNode+":_gMonoPadrao"))
+	ogCBSMonoAdVal:addElementNode(ogMonPadrao)
+
+	ogMonReten := MsafNFeTag():newMsafNFeTag("gMonoReten")
+	ogMonReten:setAttributeValue("vBCMonoReten"	 ,retValTax(cTax,cAliq, oDetProd, "vBCMonoReten"	 ,cNode+":_gMonoReten"))
+	ogMonReten:setAttributeValue("pAliqMonoReten",retValTax(cTax,cAliq, oDetProd, "pAliqMonoReten",cNode+":_gMonoReten"))
+	ogMonReten:setAttributeValue("vCBSMonoReten" ,retValTax(cTax,cAliq, oDetProd, "vCBSMonoReten" ,cNode+":_gMonoReten"))
+	ogCBSMonoAdVal:addElementNode(ogMonReten)
+
+	ogMonRet := MsafNFeTag():newMsafNFeTag("gMonoRet")
+	ogMonRet:setAttributeValue("vCBSMonoRet"	,retValTax(cTax,cAliq, oDetProd, "vCBSMonoRet"	,cNode+":_gMonoRet"))
+	ogCBSMonoAdVal:addElementNode(ogMonRet)
+
+	ogpBioDif := MsafNFeTag():newMsafNFeTag("gpBioDiferenca")
+	ogpBioDif:setAttributeValue("qBCBioComb"	,retValTax(cTax,cAliq, oDetProd, "qBCBioComb"	,cNode+":_gpBioDiferenca"))
+	ogpBioDif:setAttributeValue("vCBSDiferenca"	,retValTax(cTax,cAliq, oDetProd, "vCBSDiferenca",cNode+":_gpBioDiferenca"))
+	ogCBSMonoAdVal:addElementNode(ogpBioDif)
+
+	oSCBSMono:addElementNode(ogCBSMonoAdVal)
+
+return
+/* FIM Wellington Santana 03/12/2026 */
 
 /**
 * Instancia o objeto que representa os atributos da tag "gIBSCBSMono"
@@ -4131,22 +4449,26 @@ return
 
 /**
 * Instancia o objeto que representa a tag "gCredPresIBSZFM"
-**/ 
-static function DogCredPresIBSZFM()
-	
+*
+* ALTERADO Wellington Santana 03/12/2026 - [RTC-2026/2027 - IP050] o pai era oSeqXML
+* (sequencia_XML_IBSCBS). Leiaute DFe 4.19 (ProcMsaNFe versao 02): o gCredPresIBSZFM e CG do
+* sequencia_XML_cred_pres, alternativo ao gCredPresOper.
+* Mantida a correcao de 27/11/2026: lFormatZero vai para o retValTax (no ProcMsaNFe ele esta na
+* posicao de lAddNode do setAttributeValue e o codigo "0" sai formatado como valor 0.00).
+**/
+static function DogCPresZF()
+
 	local cTax			:= "IBSCBS"
 	local cAliq			:= ""
-	local lFormatZero 	:= .F. 
- 
+	local lFormatZero 	:= .F.
+
 	ogCredPresIBSZFM := MsafNFeTag():newMsafNFeTag("gCredPresIBSZFM")
 
-	// Wellington Santana 27/11/2026 - [RTC-2026/2027 - IP050] lFormatZero passado ao retValTax: no ProcMsaNFe
-	// estava na posicao de lAddNode do setAttributeValue e o codigo "0" saia formatado como valor (0.00)
 	ogCredPresIBSZFM:setAttributeValue("tpCredPresIBSZFM",retValTax(cTax,cAliq, oDetProd, "tpCredPresIBSZFM","tributo:_gCredPresIBSZFM",lFormatZero))
 	ogCredPresIBSZFM:setAttributeValue("vCredPresIBSZFM",retValTax(cTax,cAliq, oDetProd, "vCredPresIBSZFM","tributo:_gCredPresIBSZFM"))
-		
-	oSeqXML:addElementNode(ogCredPresIBSZFM)
-	
+
+	oSCredPres:addElementNode(ogCredPresIBSZFM)
+
 return
 
 /**
@@ -4154,18 +4476,18 @@ return
 * INICIO Wellington 18/11/2026 - Grupos novos da Reforma Tributaria
 * NT 2025.002 v1.53 e NT 2026.008 v1.01
 *
-* ORDEM DOS CAMPOS: segue a sequencia da NT, extraida dos 11 exemplos
-* de plan/HTMLConsolidado.xml. E HIPOTESE DE TRABALHO ate o leiaute
-* posicional do Mastersaf chegar (Fase 0, item 3, do plano).
-* O TXT e posicional: confirmar a ordem antes de homologar.
-* Ver plan/Dimensionamento_Forks_NFe_2027.md secao 3.4.
+* ALTERADO Wellington Santana 03/12/2026 - conferido contra o leiaute DFe 4.19, conforme o
+* ProcMsaNFe versao 02 (Pablo Regis 21/11, 22/11 e 27/11/2026).
 * ===================================================================
 **/
 
 /**
 * Instancia o objeto que representa a tag "IS" (Imposto Seletivo)
 * XML oficial: det/imposto/IS - irmao de IBSCBS, entre COFINS e IBSCBS
-* CONFIRMAR NO LEIAUTE: nome do marcador e ordem do grupo entre os irmaos
+*
+* ALTERADO Wellington Santana 03/12/2026 - leiaute DFe 4.19: o grupo IS tem apenas DOIS campos
+* diretos - CSTIS (324.02) e cClassTribIS (324.03). vBCIS, pIS, adRemIS e vIS pertencem ao
+* sub-bloco seqSeletivo (324.04) - ver DoSeqSel().
 **/
 static function DoIS()
 
@@ -4173,15 +4495,39 @@ static function DoIS()
 	local cAliq			:= ""
 	local lFormatZero 	:= .F.
 
-	oIS := MsafNFeTag():newMsafNFeTag("IS")
+	oIS := MsafNFeTag():newMsafNFeTag(MSA_TAG_IS)
 
 	oIS:setAttributeValue("CSTIS"		, retValTax(cTax,cAliq, oDetProd, "CSTIS"		, "tributo", lFormatZero))
 	oIS:setAttributeValue("cClassTribIS", retValTax(cTax,cAliq, oDetProd, "cClassTribIS", "tributo", lFormatZero))
-	oIS:setAttributeValue("vBCIS"		, retValTax(cTax,cAliq, oDetProd, "vBCIS"		, "tributo"))
-	oIS:setAttributeValue("pIS"			, retValTax(cTax,cAliq, oDetProd, "pIS"			, "tributo"))
-	oIS:setAttributeValue("vIS"			, retValTax(cTax,cAliq, oDetProd, "vIS"			, "tributo"))
 
 	oImpostos:addElementNode(oIS)
+
+return
+
+/**
+* Instancia o objeto que representa a tag "seqSeletivo" (324.04)
+*
+* INICIO Wellington Santana 03/12/2026 - leiaute DFe 4.19 (ProcMsaNFe versao 02). Bloco nomeado,
+* unico filho do grupo IS. No XML os campos sao filhos diretos do IS: o seqSeletivo existe so no TXT.
+*   324.05 vBCIS   - numerico, 15 posicoes, 2 decimais
+*   324.06 pIS     - caractere, 7 posicoes, 2 a 4 decimais
+*   324.07 adRemIS - numerico, 7 posicoes, 2 a 4 decimais (opcional, 0-1)
+*   324.11 vIS     - numerico, 15 posicoes, 2 decimais
+* FIM Wellington Santana 03/12/2026
+**/
+static function DoSeqSel()
+
+	local cTax			:= cRtcTaxIS	// lido uma vez em ProcRSymbMsa() (ZZ_TRIBIS)
+	local cAliq			:= ""
+
+	oSeqSeletivo := MsafNFeTag():newMsafNFeTag("seqSeletivo")
+
+	oSeqSeletivo:setAttributeValue("vBCIS"	, retValTax(cTax,cAliq, oDetProd, "vBCIS"	, "tributo"))
+	oSeqSeletivo:setAttributeValue("pIS"	, retValTax(cTax,cAliq, oDetProd, "pIS"		, "tributo"))
+	oSeqSeletivo:setAttributeValue("adRemIS", retValTax(cTax,cAliq, oDetProd, "adRemIS"	, "tributo"))
+	oSeqSeletivo:setAttributeValue("vIS"	, retValTax(cTax,cAliq, oDetProd, "vIS"		, "tributo"))
+
+	oIS:addElementNode(oSeqSeletivo)
 
 return
 
@@ -4190,13 +4536,14 @@ return
 * XML oficial: det/imposto/IBSCBS/gAjusteCompet - debito 03, CST 811
 * Quando presente, o gIBSCBS nao pode ir (rejeicoes 1021, 1170 e 1171)
 * Adiciona em oSeqXML, mesmo pai do gIBSCBS
+* Wellington Santana 03/12/2026 - renomeada de DogAjusteCompet (ProcMsaNFe versao 02)
 **/
-static function DogAjusteCompet()
+static function DogAjuComp()
 
 	local cTax		:= "IBSCBS"
 	local cAliq		:= ""
 
-	ogAjusteCompet := MsafNFeTag():newMsafNFeTag("gAjusteCompet")
+	ogAjusteCompet := MsafNFeTag():newMsafNFeTag(MSA_TAG_AJUSTCOMP)
 
 	ogAjusteCompet:setAttributeValue("competApur",retValTax(cTax,cAliq, oDetProd, "competApur","tributo:_gAjusteCompet", .F.))
 	ogAjusteCompet:setAttributeValue("vIBS",retValTax(cTax,cAliq, oDetProd, "vIBS","tributo:_gAjusteCompet"))
@@ -4210,33 +4557,38 @@ return
 * Instancia o objeto que representa a tag "gEstornoCred" do no "IBSCBS"
 * XML oficial: det/imposto/IBSCBS/gEstornoCred - debito 07, CST 410
 * Rejeicoes 1173, 1176 e 1177
-* Adiciona em oSeqXML, mesmo pai do gIBSCBS
+*
+* ALTERADO Wellington Santana 03/12/2026 - o pai era oSeqXML (sequencia_XML_IBSCBS), o que punha
+* o grupo DENTRO do wrapper. Leiaute DFe 4.19 (ProcMsaNFe versao 02): o gEstornoCred do item e
+* filho direto do IBSCBS, DEPOIS do --sequencia_XML_IBSCBS_fim--. Renomeada de DogEstornoCred.
 **/
-static function DogEstornoCred()
+static function DogEstCred()
 
 	local cTax		:= "IBSCBS"
 	local cAliq		:= ""
 
-	ogEstornoCred := MsafNFeTag():newMsafNFeTag("gEstornoCred")
+	ogEstornoCred := MsafNFeTag():newMsafNFeTag(MSA_TAG_ESTCRED)
 
 	ogEstornoCred:setAttributeValue("vIBSEstCred",retValTax(cTax,cAliq, oDetProd, "vIBSEstCred","tributo:_gEstornoCred"))
 	ogEstornoCred:setAttributeValue("vCBSEstCred",retValTax(cTax,cAliq, oDetProd, "vCBSEstCred","tributo:_gEstornoCred"))
 
-	oSeqXML:addElementNode(ogEstornoCred)
+	oIBSCBS:addElementNode(ogEstornoCred)
 
 return
 
 /**
-* Instancia o objeto que representa a tag "ICMSPrevistoPagtoAntecip"
+* Instancia o objeto que representa a tag "ICMS_Previsto" (245b.01)
 * XML oficial: det/imposto/ICMS/ICMSPrevistoPagtoAntecip - debito 06
 * A partir de 01/03/2027 a ausencia gera rejeicao 1281
+* ALTERADO Wellington Santana 03/12/2026 - marcador ICMS_Previsto do leiaute DFe 4.19 (antes
+* "ICMSPrevistoPagtoAntecip") e renomeada de DoICMSPrevAntecip (ProcMsaNFe versao 02)
 **/
-static function DoICMSPrevAntecip()
+static function DoICMSPrev()
 
 	local cTax		:= cRtcTaxIcm	// lido uma vez em ProcRSymbMsa() (ZZ_TRIBICM, default "ICMS")
 	local cAliq		:= ""
 
-	oICMSPrevAnt := MsafNFeTag():newMsafNFeTag("ICMSPrevistoPagtoAntecip")
+	oICMSPrevAnt := MsafNFeTag():newMsafNFeTag(MSA_TAG_ICMSPREV)
 
 	oICMSPrevAnt:setAttributeValue("vICMSPrevisto",retValTax(cTax,cAliq, oDetProd, "vICMSPrevisto","tributo:_ICMSPrevistoPagtoAntecip"))
 
@@ -4245,33 +4597,140 @@ static function DoICMSPrevAntecip()
 return
 
 /**
-* Instancia o objeto que representa a tag "DFeReferenciado" do item
-* XML oficial: det/DFeReferenciado - depois do vItem
-* Regras: a referencia vai no cabecalho OU no item, nunca nos dois
-* (VC02-05, rejeicao 1010); nItem e proibido no debito 03 (VC03-10,
-* rejeicao 1039). As regras de obrigatoriedade por finalidade dependem
-* de decisao fiscal - ver Fase 0, item 5, do plano.
+* Instancia o objeto que representa a tag "DFeReferenciado" (325i) do item
+*
+* ALTERADO Wellington Santana 03/12/2026 - replicado do ProcMsaNFe versao 02 (DoDfeRef):
+*   - o no pode vir como OBJETO (1 referencia) ou ARRAY (N referencias);
+*   - a ocorrencia e 0-1 no leiaute DFe 4.19: grava apenas a PRIMEIRA e registra as demais em log;
+*   - bloco opcional vazio nao e gravado.
+* Chamada desligada no DoDetProd() desde 01/12/2026 (pedido da Daniela).
 **/
-static function DoDFeReferenciado()
+static function DoDfeRef()
 
-	oDFeRef := MsafNFeTag():newMsafNFeTag("DFeReferenciado")
+	local nQtd  := 0
+	local cTipo := ""
+	local cPath := ""
 
-	oDFeRef:setAttributeValue("chaveAcesso",validTagValue("oDetProd:_DFeReferenciado:_chaveAcesso:text"))
-	oDFeRef:setAttributeValue("nItem",validTagValue("oDetProd:_DFeReferenciado:_nItem:text"))
+	cTipo := fTypeVar("oDetProd:_DFeReferenciado")
+
+	Do Case
+		Case cTipo == "A"
+			nQtd := Len(oDetProd:_DFeReferenciado)
+		Case cTipo == "O"
+			nQtd := 1
+	EndCase
+
+	// bloco opcional (0-1): sem referencia, nao grava nada
+	If nQtd == 0
+		Return
+	EndIf
+
+	If cTipo == "A"
+		cPath := "oDetProd:_DFeReferenciado[1]"
+	Else
+		cPath := "oDetProd:_DFeReferenciado"
+	EndIf
+
+	If nQtd > 1
+		FWLogMsg("WARN", , "BusinessObject", funName(), "", "01", ;
+			"DFeReferenciado (325i) aceita 0-1 no leiaute DFe 4.19, mas o XML " + ;
+			"trouxe " + cValToChar(nQtd) + " referencias no item. Gravada apenas " + ;
+			"a primeira. Nota " + AllTrim(cNrInvoice) + "/" + AllTrim(cNrSeries), 0, 0, {})
+	EndIf
+
+	oDFeRef := MsafNFeTag():newMsafNFeTag(MSA_TAG_DFEREF)
+	oDFeRef:setAttributeValue("chaveAcesso", validTagValue(cPath + ":_chaveAcesso:text"))
+	oDFeRef:setAttributeValue("nItem"      , validTagValue(cPath + ":_nItem:text"))
 
 	// No IP050 os grupos do item ficam sob "item_nota" (o "det" so leva o nItem)
 	oItem_nota:addElementNode(oDFeRef)
 
 return
 
-/**
-* Instancia o objeto que representa a tag "vProdLiqTot" do no "total"
-* XML oficial: total/vProdLiqTot - ANTES do ICMSTot
-* Rejeicoes 1282 e 1283
-**/
-static function DovProdLiqTot()
+/*
+* INICIO Wellington Santana 03/12/2026 - NT 2026.006 v1.00, Vinculacao com a Transacao de
+* Pagamento do DF-e (replicado do ProcMsaNFe versao 02, Pablo Regis 27/11/2026).
+* Campos preparatorios: sem exigencia em producao em 2026, ativacao com o split payment em 2027.
+*
+*   gPgtoVinc (398.50) [0-1]
+*     gPgto (398.51) [1-99]
+*       nPag (398.52), idTransacao (398.53), tpMeioPgto (398.54),
+*       CNPJReceb (398.55), CNPJBasePSP (398.56)
+*/
 
-	ovProdLiqTot := MsafNFeTag():newMsafNFeTag("vProdLiqTot")
+/**
+* Instancia o objeto que representa a tag "gPgtoVinc" (398.50)
+**/
+static function DoGPgVinc()
+
+	ogPgtoVinc := MsafNFeTag():newMsafNFeTag("gPgtoVinc")
+
+	oNota:addElementNode(ogPgtoVinc)
+
+return
+
+/**
+* Instancia os objetos que representam a tag "gPgto" (398.51), ocorrencia 1-99 no leiaute.
+* O no de cada ocorrencia vai para uma Private para o validTagValue() poder macro-substituir.
+**/
+static function DoGPgto()
+
+	local nI    := 0
+	local aPgto := retArrayAttribute("infNfe:_gPgtoVinc:_gPgto")
+
+	private oPgtoNode := nil
+
+	// bloco opcional: sem transacao vinculada, nao grava o gPgto
+	If Len(aPgto) == 0
+		Return
+	EndIf
+
+	For nI := 1 To Len(aPgto)
+		oPgtoNode := aPgto[nI]
+		ogPgto := MsafNFeTag():newMsafNFeTag("gPgto")
+		ogPgto:setAttributeValue("nPag"       , validTagValue("oPgtoNode:_nPag:text"))
+		ogPgto:setAttributeValue("idTransacao", validTagValue("oPgtoNode:_idTransacao:text"))
+		ogPgto:setAttributeValue("tpMeioPgto" , validTagValue("oPgtoNode:_tpMeioPgto:text"))
+		ogPgto:setAttributeValue("CNPJReceb"  , validTagValue("oPgtoNode:_CNPJReceb:text"))
+		ogPgto:setAttributeValue("CNPJBasePSP", validTagValue("oPgtoNode:_CNPJBasePSP:text"))
+		ogPgtoVinc:addElementNode(ogPgto)
+	Next nI
+
+return
+/* FIM Wellington Santana 03/12/2026 */
+
+/**
+* Instancia o objeto que representa a tag "sequencia_XML_liq" (110.01)
+*
+* INICIO Wellington Santana 03/12/2026 - leiaute ONESOURCE DFe 4.19 (ProcMsaNFe versao 02).
+* Bloco NOMEADO, ULTIMO elemento do grupo prod. No XML a sequencia sai entre vProd e cEANTrib,
+* mas no TXT vai no fim do bloco (campo novo sempre ao final).
+*   110.02 vUnComLiq - numerico, 21 posicoes, 0 a 10 decimais
+*   110.03 vProdLiq  - numerico, 15 posicoes, 2 decimais
+* FIM Wellington Santana 03/12/2026
+**/
+static function DoSeqLiq()
+
+	oSeqXmlLiq := MsafNFeTag():newMsafNFeTag(MSA_TAG_SEQLIQ)
+
+	oSeqXmlLiq:setAttributeValue("vUnComLiq", validTagValue("oDetProd:_prod:_vUnComLiq:text"))
+	oSeqXmlLiq:setAttributeValue("vProdLiq" , validTagValue("oDetProd:_prod:_vProdLiq:text"))
+
+	oProd:addElementNode(oSeqXmlLiq)
+
+return
+
+/**
+* Instancia o objeto que representa o atributo "vProdLiqTot" da tag "total" (326a)
+* Rejeicoes 1282 e 1283
+*
+* ALTERADO Wellington Santana 03/12/2026 - era tag NOMEADA (--vProdLiqTot_ini--/_fim--), que o
+* leiaute DFe 4.19 NAO preve. O 326a e CAMPO do grupo total, logo apos o vNFTot (355.30).
+* Mesmo padrao do DovNFTot(). Renomeada de DovProdLiqTot (ProcMsaNFe versao 02).
+**/
+static function DovProdLiq()
+
+	ovProdLiqTot := MsafNFeTag():newMsafNFeTag("")
 
 	ovProdLiqTot:setAttributeValue("vProdLiqTot",retValueAttribute("infNfe:_total:_vProdLiqTot:text"))
 
@@ -4286,11 +4745,35 @@ return
 **/
 static function DoISTot()
 
-	oISTot := MsafNFeTag():newMsafNFeTag("ISTot")
+	oISTot := MsafNFeTag():newMsafNFeTag(MSA_TAG_ISTOT)
 
 	oISTot:setAttributeValue("vIS",retValueAttribute("infNfe:_total:_ISTot:_vIS:text"))
 
 	oTotal:addElementNode(oISTot)
+
+return
+
+/**
+* Instancia o objeto que representa a tag "gEstornoCred" do no "IBSCBSTot"
+*
+* INICIO Wellington Santana 03/12/2026 - leiaute ONESOURCE DFe 4.19, posicao 355.29e (ProcMsaNFe
+* versao 02). O gEstornoCred existe em DOIS niveis: item (324116) e total (355.29e). No total
+* fica dentro do IBSCBSTot, logo apos o gMono_Tot.
+*   355.29f vIBSEstCred - numerico, 15 posicoes, 2 decimais
+*   355.29g vCBSEstCred - numerico, 15 posicoes, 2 decimais
+* lFormatZero vai para o retValueAttribute (no ProcMsaNFe esta na posicao de lAddNode).
+* FIM Wellington Santana 03/12/2026
+**/
+static function DogEstCTot()
+
+	local lFormatZero := .T.
+
+	ogEstCredTot := MsafNFeTag():newMsafNFeTag(MSA_TAG_ESTCRED)
+
+	ogEstCredTot:setAttributeValue("vIBSEstCred", retValueAttribute("infNfe:_total:_IBSCBSTot:_gEstornoCred:_vIBSEstCred:text", lFormatZero))
+	ogEstCredTot:setAttributeValue("vCBSEstCred", retValueAttribute("infNfe:_total:_IBSCBSTot:_gEstornoCred:_vCBSEstCred:text", lFormatZero))
+
+	oIBSCBSTot:addElementNode(ogEstCredTot)
 
 return
 
