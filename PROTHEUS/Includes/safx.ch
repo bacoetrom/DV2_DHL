@@ -12,6 +12,7 @@
 #define S130		11
 #define S128		12
 #define S235		13
+#define S3007		14
 
 //Labels padroes
 #define ERROR_QTD_CAMPOS	" Quantidade de colunas invalida para gravacao "

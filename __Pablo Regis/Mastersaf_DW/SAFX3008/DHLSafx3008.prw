@@ -22,7 +22,7 @@ registrou para aquele item.
 @author Pablo Regis
 @since 23/11/2026
 /*/
-user function _Safx3008;return
+user function _Saf3008;return
 
 class DHLSafx3008 from DHLSafx
 

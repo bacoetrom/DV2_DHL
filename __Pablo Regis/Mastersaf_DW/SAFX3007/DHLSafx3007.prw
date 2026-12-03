@@ -24,7 +24,7 @@ Origem dos dados:
 @author Pablo Regis
 @since 23/11/2026
 /*/
-user function _Safx3007;return
+user function _Saf3007;return
 
 class DHLSafx3007 from DHLSafx
 

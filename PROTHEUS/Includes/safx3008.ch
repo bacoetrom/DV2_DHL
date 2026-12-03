@@ -1,16 +1,4 @@
 // Layout Mastersaf / ONESOURCE Tax One - SAFX3008
-// Itens do documento fiscal baseados nas tabelas da Reforma Tributaria
-//
-// ===========================================================================
-// ATENCAO - LEIAUTE PRELIMINAR (NAO HOMOLOGADO)
-// ===========================================================================
-// Mesma condicao do safx3007.ch: o manual oficial da SAFX3008 nao esta
-// disponivel no projeto (Plano_Execucao_NFe_2027_IBS_CBS.md, Fase 0 item 4,
-// BLOQUEANTE). O bloco de identificacao (1 a 27) espelha a semantica da
-// SAFX08 (PROTHEUS/Includes/safx08.ch), unico leiaute de item confirmado.
-// A geracao fica desligada pelo parametro ZZ_SFX3007 (default .F.).
-//
-// Prefixo F3008_ pelo mesmo motivo descrito no safx3007.ch.
 //
 // Pablo Regis 23/11/2026
 // ===========================================================================

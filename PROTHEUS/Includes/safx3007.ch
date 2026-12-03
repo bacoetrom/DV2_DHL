@@ -1,27 +1,4 @@
 // Layout Mastersaf / ONESOURCE Tax One - SAFX3007
-// Documento fiscal (cabecalho) baseado nas tabelas da Reforma Tributaria
-//
-// ===========================================================================
-// ATENCAO - LEIAUTE PRELIMINAR (NAO HOMOLOGADO)
-// ===========================================================================
-// O manual oficial da SAFX3007 (versao / data) NAO esta disponivel no projeto.
-// Ver Plano_Execucao_NFe_2027_IBS_CBS.md, Fase 0 item 4 - pre-requisito
-// BLOQUEANTE. Enquanto o manual nao chegar:
-//
-//   1. a ORDEM, o TAMANHO, as DECIMAIS e a OBRIGATORIEDADE de cada campo
-//      abaixo sao PRELIMINARES. O bloco de identificacao (1 a 28) espelha a
-//      semantica da SAFX07, que e o unico leiaute de documento fiscal
-//      confirmado no projeto (PROTHEUS/Includes/safx07.ch);
-//   2. o arquivo gerado NAO deve ser enviado ao importador da Thomson
-//      Reuters. A geracao fica desligada pelo parametro ZZ_SFX3007
-//      (default .F.) - ver SAFX3007MSDW.prw;
-//   3. ao receber o manual, ajustar SOMENTE este include. Os fontes
-//      DHLSafx3007.prw e SAFX3008MSDW.prw referenciam os campos por nome,
-//      nunca por posicao literal.
-//
-// Os defines usam o prefixo F3007_ de proposito: SAFX3007MSDW.prw inclui
-// safx3007.ch e safx3008.ch no mesmo fonte, e os nomes curtos (COD_EMPRESA,
-// NUM_DOCFIS, ...) colidem entre os leiautes da familia SAFX.
 //
 // Pablo Regis 23/11/2026
 // ===========================================================================

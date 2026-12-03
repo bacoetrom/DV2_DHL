@@ -39,10 +39,11 @@ return
 static function screenParameter()
 
 	local lOk := .F.
-	local lCheck1:=lCheck2:=lCheck3:=lCheck4:=lCheck5:=lCheck6:=lCheck7:=lCheck8:=lCheck9:=lCheck10:=lCheck11:=lCheck12 := lCheck13 := .f.
+	local lCheck1:=lCheck2:=lCheck3:=lCheck4:=lCheck5:=lCheck6:=lCheck7:=lCheck8:=lCheck9:=lCheck10:=lCheck11:=lCheck12 := lCheck13 := lCheck14 := .f.
 	local aItens := {"1=Entrada","2=Saída","3=Ambas"}          
-	local dDtDe07:= dDtAte07 := dDtDe10 := dDtAte10:= dDtDe52:=dDtDe130:=dDtAte130:=dDtAte2006 := dDtde235 := dDtAte235 :=  stod("")    
+	local dDtDe07:= dDtAte07 := dDtDe10 := dDtAte10:= dDtDe52:=dDtDe130:=dDtAte130:=dDtAte2006 := dDtde235 := dDtAte235 := dDtDe3007 := dDtAte3007 :=  stod("")    
 	local nCombo := 1
+	local nCombo3007 := 1
 	local bSAFX04 	:=  {|| {'SAFX04'  ,{lCheck1}} } 
 	local bSAFX07 	:=  {|| {'SAFX07'  ,{lCheck2,nCombo,dDtDe07,dDtAte07}} }   
 	local bSAFX10 	:=  {|| {'SAFX10'  ,{lCheck3,dDtDe10,dDtAte10}} }    
@@ -56,7 +57,8 @@ static function screenParameter()
 	local bSAFX130  :=  {|| {'SAFX130'  ,{lCheck11,dDtDe130,dDtAte130}} }      
 	local bSAFX128  :=  {|| {'SAFX128'  ,{lCheck12}} }	
 	local bSAFX235  :=  {|| {'SAFX235'  ,{lCheck13,dDtde235,dDtAte235}} }	
-	private oDhlParmeter :=  DHLMsafDWParameters():newDHLMsafDWParameters(50,180,590,700,"Integração com MasterSaf DW")
+	local bSAFX3007 :=  {|| {'SAFX3007' ,{lCheck14,nCombo3007,dDtDe3007,dDtAte3007}} }	
+	private oDhlParmeter :=  DHLMsafDWParameters():newDHLMsafDWParameters(50,180,656,700,"Integração com MasterSaf DW")
 
 	oDhlParmeter:addCheckBox(01,01,"SAFX04 - Cadastro de Pessoas Físicas/Jurídicas"  ,@lCheck1,200,20, "oCkbx04") 
 
@@ -134,7 +136,17 @@ static function screenParameter()
 
 	oDhlParmeter:addLine(248,01,700,1,"oLine12")
 
-	oDhlParmeter:addButton(253, 160, "Confirmar", {|| lOk := buttonAction({ eval(bSAFX04),; 
+	oDhlParmeter:addCheckBox(251,01,"SAFX3007/SAFX3008 - Doc. Fiscais - Reforma Tributária",@lCheck14,200,20,"oCkbx3007")
+	oDhlParmeter:addSay("Data de:", 253,197,nil,nil,"oSay30071")
+	oDhlParmeter:addGet(250,220,"dDtDe3007",nil,nil,nil,@dDtDe3007)
+	oDhlParmeter:addSay("Tipo de Documento:", 266,01,nil,nil,"oSay30072")
+	oDhlParmeter:addCombo(aItens,262,50,nil,nil,"cb30071", @nCombo3007 )
+	oDhlParmeter:addSay("Data ate:",269,197,nil,nil,"oSay30073")
+	oDhlParmeter:addGet(266,220,"dDtAte3007",nil,nil,nil,@dDtAte3007)
+
+	oDhlParmeter:addLine(281,01,700,1,"oLine13")
+
+	oDhlParmeter:addButton(286, 160, "Confirmar", {|| lOk := buttonAction({ eval(bSAFX04),; 
 	eval(bSAFX07),;
 	eval(bSAFX10),;
 	eval(bSAFX2006),; 
@@ -146,9 +158,10 @@ static function screenParameter()
 	eval(bSAFX82)  ,; 
 	eval(bSAFX130) ,;
 	eval(bSAFX128) ,;
-	eval(bSAFX235) })}, 40, 15, "oBtnOk")
+	eval(bSAFX235) ,;
+	eval(bSAFX3007) })}, 40, 15, "oBtnOk")
 
-	oDhlParmeter:addButton(253,210,"Cancelar", {|| oDhlParmeter:oDlg:end() },40,15,"oBtnCancel")
+	oDhlParmeter:addButton(286,210,"Cancelar", {|| oDhlParmeter:oDlg:end() },40,15,"oBtnCancel")
 
 
 	oDhlParmeter:show()
@@ -350,6 +363,20 @@ static function confirmar(aValue)
 		else
 			MsgInfo("Geração do bloco K não permitido para a unidade de negócio " + allTrim(FWUnitBusiness()),"")
 		endif		
+	endIf
+
+	if aValue[S3007,1] == "SAFX3007" .and. aValue[S3007,2,1]
+		nType 		:= aValue[S3007,2,2]
+		dDtFrom 	:= aValue[S3007,2,3]
+		dDtUntil 	:= aValue[S3007,2,4]
+
+		if ValType(nType) != "N"
+			nType := val(nType)
+		endIf
+
+		if U_SAFX3007MSDW(nil,nType,dDtFrom,dDtUntil)
+			lGerouArquivos := .T.
+		endIf
 	endIf
 
 	oDhlParmeter:oDlg:end()	
