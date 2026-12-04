@@ -77,7 +77,7 @@ safx3007.ch conferido - a rotina nao gera arquivo.
 /*/
 static function layoutLib()
 
-	local lLib := GetNewPar("ZZ_SFX3007", .F.)
+	local lLib := .T. //GetNewPar("ZZ_SFX3007", .F.)
 
 	if !lLib
 		FWLogMsg("WARN", , "BusinessObject", FunName(), "", "01",;
