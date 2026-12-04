@@ -3,6 +3,16 @@
 #include "safx.ch"
 #include "dhl.ch"  
 
+// A posicao da SAFX3007 na tela de parametros pertence ao safx.ch, junto
+// com os demais itens do menu. O #ifndef abaixo e uma blindagem: se a
+// compilacao usar um safx.ch anterior a essa interface, o preprocessador
+// deixa o token S3007 passar como variavel e o erro so aparece em runtime
+// ("variable does not exist S3007"). Ao atualizar o include do ambiente de
+// compilacao este bloco se torna inocuo - o #ifndef nao redefine nada.
+#ifndef S3007
+#define S3007 14
+#endif
+
 /*/{Protheus.doc} ProcMsaDW
 
 Função de menu para a geração dos arquivos manualmente
