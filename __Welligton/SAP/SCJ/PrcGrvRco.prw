@@ -3,6 +3,10 @@
 
 // Wellington Santana 23/11/2026 - [RTC-2026/2027] tolerancia de arredondamento por item na conferencia de IBS/CBS
 #define RTC_TOLERANCIA	0.01
+// Wellington Santana 07/12/2026 - [RTC-2026/2027] identificadores do tributo na F2B (F2B_TRIB), como no ERBFIS01
+#define RTC_F2B_IBSUF	"IBSEST"
+#define RTC_F2B_IBSMUN	"IBSMUN"
+#define RTC_F2B_CBS		"CBSFED"
 
 
 /*/{Protheus.doc} PrcGrvRco
@@ -16,6 +20,9 @@ Realiza processamento final da NF RCO - Referência do Fonte M460FIM
          (ZB_IBSUFBS/ZB_IBSMUBS/ZB_CBSTXBS), a aliquota (ZB_IBSUFTX/ZB_IBSMUTX/ZB_CBSTXRT), os totais
          da SZA (ZA_IBSUFTO/ZA_IBSMUTO/ZA_IBSTOTA/ZA_CBSTOTA) e o IS. Leitura da F2D isolada em
          U_RtcF2DNf (FWExecStatement), reutilizada pelo PrcNfRet.
+@history 07/12/2026, Wellington Santana, [RTC-2026/2027] subIbsCbs: substitui na F2D a base, a aliquota
+         e o valor de IBS UF, IBS Mun e CBS pelos valores do SAP (SZB), com a chave da F2D do ERBFIS01.
+         Controlado pelo parametro ZZ_RTCSUBS (padrao .T.).
 
 @type function
 /*/
@@ -314,8 +321,14 @@ User Function PrcGrvRco()
 		// INICIO Wellington Santana 23/11/2026 - [RTC-2026/2027] Confere o IBS/CBS calculado pelo Protheus
 		// (motor de tributos - F2D) com o enviado pelo SAP no IP_040 (SZB). Somente leitura: avisa no log.
 		// Wellington Santana 27/11/2026 - inclui base, aliquota, totais da SZA e IS
-		confIbsCbs(oSqlSZB)
+		// confIbsCbs(oSqlSZB)
 		// FIM Wellington Santana 23/11/2026
+
+		// INICIO Wellington Santana 07/12/2026 - [RTC-2026/2027] Substitui na F2D base, aliquota e valor de
+		// IBS UF, IBS Mun e CBS pelos valores do SAP (SZB). Roda apos a conferencia, que registra no log
+		// a diferenca original, e antes da geracao do XML (PrcXmlNfe).
+		subIbsCbs(oSqlSZB)
+		// FIM Wellington Santana 07/12/2026
 
 		// ATENÇÃO: Esse bloco de código refere-se a Geração do Arquivo de NFe para o Mastersaf e deve
 		// 			SEMPRE SER O ÚLTIMO PROCESSAMENTO do PE.
@@ -360,9 +373,8 @@ Por nota (SZA x soma da F2D): ZA_IBSUFTO, ZA_IBSMUTO, ZA_CBSTOTA e ZA_IBSTOTA (U
 
 [RTC-2026/2027] Somente leitura. Nao altera a nota nem interrompe o processo: cada
 divergencia acima de RTC_TOLERANCIA gera um aviso no log (FWLogMsg WARN). Os valores
-do SAP nao sobrescrevem a F2D porque a nota transmitida (nfesefaz/TSSTCIntegration)
-usa base, aliquota e totais do motor de tributos; trocar so o valor geraria XML
-inconsistente.
+do SAP sao gravados depois na F2D (base, aliquota e valor) por subIbsCbs; esta
+conferencia roda antes, para deixar no log a diferenca entre o calculo do Protheus e o SAP.
 
 Executa somente quando:
 - ZZ_RTCCONF = .T. (padrao);
@@ -474,6 +486,218 @@ Static Function confIbsCbs(oSqlSZB)
 	RestArea(aArea)
 
 Return
+
+
+/*/{Protheus.doc} subIbsCbs
+Substitui na F2D (motor de tributos) a base, a aliquota e o valor de IBS UF, IBS municipal
+e CBS calculados pelo Protheus pelos valores enviados pelo SAP no IP_040 (SZB).
+
+De/para SZB -> F2D (F2D_BASE / F2D_ALIQ / F2D_VALOR):
+- IBS UF  (F2B_TRIB IBSEST): ZB_IBSUFBS / ZB_IBSUFTX / ZB_IBSUFVL
+- IBS Mun (F2B_TRIB IBSMUN): ZB_IBSMUBS / ZB_IBSMUTX / ZB_IBSMUVL
+- CBS     (F2B_TRIB CBSFED): ZB_CBSTXBS / ZB_CBSTXRT / ZB_CBSTXVL
+
+Chave da F2D igual a do relatorio ERBFIS01 (Conciliacao Livro Fiscal):
+F2D_IDREL = D2_IDTRIB, F2D_TABELA = 'SD2', F2D_DTEXCL vazio e regra vigente na F2B
+(F2B_REGRA = F2D_TRIB, F2B_ALTERA = '2') com o identificador do tributo em F2B_TRIB.
+Item do IP_040 x SD2 pela mesma chave produto + item usada no restante do fonte.
+
+Nao cria registro na F2D: se o SAP enviou o tributo e o motor de tributos nao gerou o
+registro, apenas registra aviso no log. Grava somente o registro cujo valor, base ou
+aliquota difere do SAP.
+
+Executa somente quando:
+- ZZ_RTCSUBS = .T. (padrao);
+- dDataBase >= MV_RTC55 (inicio da reforma);
+- F2D, F2B e o campo D2_IDTRIB existem no dicionario.
+
+@type function
+@author Wellington Santana
+@since 07/12/2026
+@param oSqlSZB, object, Itens do IP_040 (DHLIp040Sap:getItensSZB)
+@return nil
+/*/
+Static Function subIbsCbs(oSqlSZB)
+
+	Local aArea		:= GetArea()
+	Local aAreaF2D	:= {}
+	Local lSubst	:= SuperGetMv("ZZ_RTCSUBS", .F., .T.)
+	Local dDataRTC	:= SuperGetMv("MV_RTC55", .F., SToD("20260105"))
+	Local aTrib		:= {RTC_F2B_IBSUF, RTC_F2B_IBSMUN, RTC_F2B_CBS}
+	Local aNomes	:= {"IBS UF", "IBS Mun", "CBS"}
+	Local aRegF2D	:= {}
+	Local aSap		:= {}
+	Local cChave	:= ""
+	Local cNfLog	:= AllTrim(SF2->F2_DOC) + "/" + AllTrim(SF2->F2_SERIE)
+	Local nTamItem	:= TamSx3("D2_ITEM")[1]
+	Local nI		:= 0
+	Local nPos		:= 0
+	Local nAlter	:= 0
+	Local lBaseAli	:= .F.
+	Local lExec		:= .F.
+
+	lExec := lSubst .and. dDataBase >= dDataRTC .and. AliasInDic("F2D") .and. AliasInDic("F2B") .and. ;
+		!Empty(GetSx3Cache("D2_IDTRIB", "X3_CAMPO"))
+
+	If lExec
+
+		lBaseAli := !Empty(GetSx3Cache("F2D_BASE", "X3_CAMPO")) .and. !Empty(GetSx3Cache("F2D_ALIQ", "X3_CAMPO"))
+
+		// Registros de IBS/CBS da F2D da nota (uma unica query, fora do laco)
+		aRegF2D := regF2DNf(aTrib)
+
+		DbSelectArea("F2D")
+		aAreaF2D := F2D->(GetArea())
+
+		oSqlSZB:goTop()
+		While oSqlSZB:notIsEof()
+
+			cChave	:= AllTrim(oSqlSZB:getValue("ZB_ITEM")) + "|" + PadL(AllTrim(oSqlSZB:getValue("ZB_LINITEM")), nTamItem, "0")
+			aSap	:= {{oSqlSZB:getValue("ZB_IBSUFBS"), oSqlSZB:getValue("ZB_IBSUFTX"), oSqlSZB:getValue("ZB_IBSUFVL")}, ;
+						{oSqlSZB:getValue("ZB_IBSMUBS"), oSqlSZB:getValue("ZB_IBSMUTX"), oSqlSZB:getValue("ZB_IBSMUVL")}, ;
+						{oSqlSZB:getValue("ZB_CBSTXBS"), oSqlSZB:getValue("ZB_CBSTXRT"), oSqlSZB:getValue("ZB_CBSTXVL")}}
+
+			For nI := 1 To Len(aTrib)
+				nPos := aScan(aRegF2D, {|x| x[1] == cChave .and. x[2] == aTrib[nI]})
+				If nPos == 0
+					If aSap[nI][3] > RTC_TOLERANCIA
+						logRtc(cNfLog, "item " + cChave + ": " + aNomes[nI] + " do SAP = " + fmtVal(aSap[nI][3]) + ;
+							" sem registro na F2D (motor de tributos nao calculou). Valor nao substituido.")
+					EndIf
+				Else
+					nAlter += grvF2D(aRegF2D[nPos][3], aSap[nI], lBaseAli)
+				EndIf
+			Next nI
+
+			oSqlSZB:skip()
+		EndDo
+		oSqlSZB:goTop()
+
+		RestArea(aAreaF2D)
+
+		If nAlter > 0
+			FWLogMsg("INFO", , "BusinessObject", "PrcGrvRco", "", "02", "[RTC-2026/2027] NF RCO " + cNfLog + ": " + ;
+				cValToChar(nAlter) + " registro(s) de IBS/CBS da F2D substituido(s) pelos valores do SAP (IP_040).", 0, 0, {})
+		EndIf
+
+	EndIf
+
+	RestArea(aArea)
+
+Return
+
+
+/*/{Protheus.doc} regF2DNf
+Retorna os registros de IBS UF, IBS municipal e CBS da F2D da nota posicionada (SF2),
+identificados pela F2B como no relatorio ERBFIS01.
+
+@type function
+@author Wellington Santana
+@since 07/12/2026
+@param aTrib, array, Identificadores F2B_TRIB {IBSEST, IBSMUN, CBSFED}
+@return array, {{cChave (D2_COD|D2_ITEM), cF2BTrib, nRecnoF2D}, ...}
+/*/
+Static Function regF2DNf(aTrib)
+
+	Local aRet			:= {}
+	Local aBind			:= {}
+	Local cQuery		:= ""
+	Local cAliasQry		:= ""
+	Local oStatement	:= nil
+	Local nI			:= 0
+
+	cQuery := " SELECT SD2.D2_COD, SD2.D2_ITEM, F2B.F2B_TRIB, F2D.R_E_C_N_O_ RECF2D "
+	cQuery += " FROM " + RetSqlName("SD2") + " SD2 "
+	cQuery += " INNER JOIN " + RetSqlName("F2D") + " F2D ON F2D.F2D_FILIAL = ? "
+	aAdd(aBind, xFilial("F2D"))
+	cQuery += " 	AND F2D.F2D_IDREL = SD2.D2_IDTRIB "
+	cQuery += " 	AND F2D.F2D_TABELA = 'SD2' "
+	If !Empty(GetSx3Cache("F2D_DTEXCL", "X3_CAMPO"))
+		cQuery += " 	AND F2D.F2D_DTEXCL = ' ' "
+	EndIf
+	cQuery += " 	AND F2D.D_E_L_E_T_ = ' ' "
+	cQuery += " INNER JOIN ( SELECT F2BX.F2B_REGRA, MAX(F2BX.F2B_TRIB) F2B_TRIB "
+	cQuery += " 	FROM " + RetSqlName("F2B") + " F2BX "
+	cQuery += " 	WHERE F2BX.F2B_FILIAL = ? "
+	aAdd(aBind, xFilial("F2B"))
+	cQuery += " 	AND F2BX.F2B_ALTERA = '2' "
+	cQuery += " 	AND F2BX.D_E_L_E_T_ = ' ' "
+	cQuery += " 	GROUP BY F2BX.F2B_REGRA ) F2B ON F2B.F2B_REGRA = F2D.F2D_TRIB "
+	cQuery += " 	AND F2B.F2B_TRIB IN (?, ?, ?) "
+	aAdd(aBind, aTrib[1])
+	aAdd(aBind, aTrib[2])
+	aAdd(aBind, aTrib[3])
+	cQuery += " WHERE SD2.D2_FILIAL = ? "
+	aAdd(aBind, xFilial("SD2"))
+	cQuery += " 	AND SD2.D2_DOC = ? "
+	aAdd(aBind, SF2->F2_DOC)
+	cQuery += " 	AND SD2.D2_SERIE = ? "
+	aAdd(aBind, SF2->F2_SERIE)
+	cQuery += " 	AND SD2.D2_CLIENTE = ? "
+	aAdd(aBind, SF2->F2_CLIENTE)
+	cQuery += " 	AND SD2.D2_LOJA = ? "
+	aAdd(aBind, SF2->F2_LOJA)
+	cQuery += " 	AND SD2.D2_IDTRIB <> ' ' "
+	cQuery += " 	AND SD2.D_E_L_E_T_ = ' ' "
+	cQuery += " ORDER BY SD2.D2_ITEM, F2D.R_E_C_N_O_ "
+
+	oStatement := FWExecStatement():New(ChangeQuery(cQuery))
+	For nI := 1 To Len(aBind)
+		oStatement:SetString(nI, aBind[nI])
+	Next nI
+	cAliasQry := oStatement:OpenAlias()
+
+	While (cAliasQry)->(!Eof())
+		aAdd(aRet, {AllTrim((cAliasQry)->D2_COD) + "|" + AllTrim((cAliasQry)->D2_ITEM), ;
+			AllTrim((cAliasQry)->F2B_TRIB), (cAliasQry)->RECF2D})
+		(cAliasQry)->(dbSkip())
+	EndDo
+
+	(cAliasQry)->(dbCloseArea())
+	oStatement:Destroy()
+
+Return aRet
+
+
+/*/{Protheus.doc} grvF2D
+Grava base, aliquota e valor do SAP em um registro da F2D, somente quando houver diferenca.
+
+@type function
+@author Wellington Santana
+@since 07/12/2026
+@param nRecF2D, numeric, Recno da F2D
+@param aSapIt, array, {nBase, nAliquota, nValor} do SAP
+@param lBaseAli, logical, F2D_BASE e F2D_ALIQ existem no dicionario
+@return numeric, 1 = registro alterado; 0 = sem alteracao
+/*/
+Static Function grvF2D(nRecF2D, aSapIt, lBaseAli)
+
+	Local nRet		:= 0
+	Local lDifere	:= .F.
+
+	F2D->(DbGoTo(nRecF2D))
+
+	If F2D->(!Eof())
+
+		lDifere := F2D->F2D_VALOR <> aSapIt[3]
+		If lBaseAli .and. !lDifere
+			lDifere := F2D->F2D_BASE <> aSapIt[1] .or. F2D->F2D_ALIQ <> aSapIt[2]
+		EndIf
+
+		If lDifere
+			RecLock("F2D", .F.)
+			If lBaseAli
+				F2D->F2D_BASE := aSapIt[1]
+				F2D->F2D_ALIQ := aSapIt[2]
+			EndIf
+			F2D->F2D_VALOR := aSapIt[3]
+			F2D->(MsUnlock())
+			nRet := 1
+		EndIf
+
+	EndIf
+
+Return nRet
 
 
 /*/{Protheus.doc} confItem

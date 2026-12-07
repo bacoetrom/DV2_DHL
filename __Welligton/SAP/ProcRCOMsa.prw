@@ -41,6 +41,10 @@ user function ProcRCOMsa(oXml, cKey, cType, cSeries, cInvoice, cCustSupl, cBranc
 	private cCodBranch	:= cBranch
 	private	nVOutros	:= 0	
 	private lRefTribCo	:= dDataBase >= dDataRTC
+	// INICIO Wellington Santana 07/12/2026 - [RTC-2026/2027] vOutro do item com IBS + CBS do SAP (SZB)
+	private lRtcVOutro	:= SuperGetMv("ZZ_RCOVOUT", .F., .T.)
+	private aRtcIbsCbs	:= {}
+	// FIM Wellington Santana 07/12/2026
 	// INICIO Wellington Santana 22/11/2026 - [RTC-2026/2027 - Lote 4] Parametros lidos uma unica vez
 	// (antes GetNewPar dentro do laco de itens - SonarQube G2). ZZ_TRIBICM: default corrigido de
 	// "ICM" para "ICMS", codigo do tributo no XML; com "ICM" o grupo ICMSPrevistoPagtoAntecip
@@ -55,6 +59,13 @@ user function ProcRCOMsa(oXml, cKey, cType, cSeries, cInvoice, cCustSupl, cBranc
 	// em log a tag esperada que nao veio do XmlNfeSef. Inerte antes da data de MV_RTC55
 	// U_DHLRtcTagAudit(oXmlUtil, cNrInvoice, cNrSeries)
 	// FIM Wellington 18/11/2026
+
+	// INICIO Wellington Santana 07/12/2026 - [RTC-2026/2027] IBS + CBS por item do IP_040, lido uma
+	// unica vez (usado na tag vOutro do item e no total vOutro do ICMSTot)
+	if lRefTribCo .and. lRtcVOutro
+		aRtcIbsCbs := U_RcoIbsCbs(cNrInvoice, cNrSeries)
+	endif
+	// FIM Wellington Santana 07/12/2026
 
 	if !lSerCont
 		mountTags()
@@ -1703,7 +1714,8 @@ static function DoEXTIPI()
 	oEXTIPI:setAttributeValue("vFrete"		,validTagValue("oDetProd:_prod:_vFrete:text"))
 	oEXTIPI:setAttributeValue("vSeg"		,validTagValue("oDetProd:_prod:_vSeg:text"))
 	oEXTIPI:setAttributeValue("vDesc"		,validTagValue("oDetProd:_prod:_vDesc:text"))
-	oEXTIPI:setAttributeValue("vOutro"		,validTagValue("oDetProd:_prod:_vOutro:text"))
+	// Wellington Santana 07/12/2026 - [RTC-2026/2027] vOutro do item + IBS + CBS do SAP (SZB)
+	oEXTIPI:setAttributeValue("vOutro"		,getVOutroItem())
 	oEXTIPI:setAttributeValue("indTot"		,validTagValue("oDetProd:_prod:_indTot:text"))
 	oEXTIPI:setAttributeValue("indBemMovelUsado",validTagValue("oDetProd:_prod:_indBemMovelUsado:text"))
 	
@@ -4414,6 +4426,99 @@ static function retValTax(cTax, cAliq, oDetProd, cTag, cNode, lFormatZero)
 	
 return cValue
 
+/*/{Protheus.doc} getVOutroItem
+Retorna o valor da tag vOutro do item (prod) posicionado em oDetProd: valor do XML
+acrescido do total de IBS + CBS do item enviado pelo SAP no IP_040 (SZB), lido de
+aRtcIbsCbs (carregado uma unica vez por U_RcoIbsCbs em ProcRCOMsa).
+
+Item do XML x SZB: cProd = ZB_ITEM e nItem = ZB_LINITEM (mesma chave do getPOCustomer).
+Sem IBS/CBS para o item (ou antes de MV_RTC55 / ZZ_RCOVOUT = .F.) devolve o valor do XML.
+
+@type function
+@author Wellington Santana
+@since 07/12/2026
+@return character, Valor da tag vOutro do item
+/*/
+static function getVOutroItem()
+
+	local cVOutro	:= validTagValue("oDetProd:_prod:_vOutro:text")
+	local cChave	:= ""
+	local nPos		:= 0
+
+	if lRefTribCo .and. lRtcVOutro .and. len(aRtcIbsCbs) > 0
+		cChave	:= allTrim(validTagValue("oDetProd:_prod:_cProd:text")) + "|" + cValToChar(val(validTagValue("oDetProd:_nItem:text")))
+		nPos	:= aScan(aRtcIbsCbs, {|x| x[1] == cChave})
+		if nPos > 0 .and. aRtcIbsCbs[nPos][5] > 0
+			cVOutro := allTrim(str(val(allTrim(cVOutro)) + aRtcIbsCbs[nPos][5], 15, 2))
+		endif
+	endif
+
+return cVOutro
+
+
+/*/{Protheus.doc} RcoIbsCbs
+Retorna, por item, o IBS UF, o IBS municipal, a CBS e o total IBS + CBS enviados pelo SAP
+no IP_040 (SZB) para a NF RCO informada. Funcao isolada: recebe nota e serie por parametro
+e nao depende do XML nem de variaveis Private, podendo ser usada fora do ProcRCOMsa.
+
+Localiza o IP_040 pela NF RCO gravada na SZA (ZA_NFRCO / ZA_SERIRCO), como getPOCustomer.
+Campos somados: ZB_IBSUFVL (IBS UF), ZB_IBSMUVL (IBS Mun) e ZB_CBSTXVL (CBS).
+
+@type function
+@author Wellington Santana
+@since 07/12/2026
+@param cDoc, character, Numero da NF RCO (F2_DOC)
+@param cSerie, character, Serie da NF RCO (F2_SERIE)
+@return array, {{cChave (ZB_ITEM|nItem), nIbsUF, nIbsMun, nCbs, nTotalIbsCbs}, ...}
+        cChave = AllTrim(ZB_ITEM) + "|" + numero do item sem zeros a esquerda
+/*/
+user function RcoIbsCbs(cDoc, cSerie)
+
+	local aRet			:= {}
+	local cQuery		:= ""
+	local cAliasQry		:= ""
+	local oStatement	:= nil
+
+	default cDoc		:= ""
+	default cSerie		:= ""
+
+	if !empty(cDoc)
+
+		cQuery := " SELECT SZB.ZB_ITEM, SZB.ZB_LINITEM "
+		cQuery += " , SUM(SZB.ZB_IBSUFVL) IBSUF "
+		cQuery += " , SUM(SZB.ZB_IBSMUVL) IBSMU "
+		cQuery += " , SUM(SZB.ZB_CBSTXVL) CBS "
+		cQuery += " FROM " + RetSqlName("SZA") + " SZA "
+		cQuery += " INNER JOIN " + RetSqlName("SZB") + " SZB ON SZB.ZB_FILIAL = SZA.ZA_FILIAL "
+		cQuery += " 	AND SZB.ZB_KENFSCJ = SZA.ZA_KENFSCJ "
+		cQuery += " 	AND SZB.D_E_L_E_T_ = ' ' "
+		cQuery += " WHERE SZA.ZA_FILIAL = ? "
+		cQuery += " 	AND SZA.ZA_NFRCO = ? "
+		cQuery += " 	AND SZA.ZA_SERIRCO = ? "
+		cQuery += " 	AND SZA.D_E_L_E_T_ = ' ' "
+		cQuery += " GROUP BY SZB.ZB_ITEM, SZB.ZB_LINITEM "
+
+		oStatement := FWExecStatement():New(ChangeQuery(cQuery))
+		oStatement:SetString(1, xFilial("SZA"))
+		oStatement:SetString(2, padR(cDoc, TamSx3("ZA_NFRCO")[1]))
+		oStatement:SetString(3, padR(cSerie, TamSx3("ZA_SERIRCO")[1]))
+		cAliasQry := oStatement:OpenAlias()
+
+		while (cAliasQry)->(!eof())
+			aAdd(aRet, {allTrim((cAliasQry)->ZB_ITEM) + "|" + cValToChar(val((cAliasQry)->ZB_LINITEM)), ;
+				(cAliasQry)->IBSUF, (cAliasQry)->IBSMU, (cAliasQry)->CBS, ;
+				(cAliasQry)->IBSUF + (cAliasQry)->IBSMU + (cAliasQry)->CBS})
+			(cAliasQry)->(dbSkip())
+		enddo
+
+		(cAliasQry)->(dbCloseArea())
+		oStatement:Destroy()
+
+	endif
+
+return aRet
+
+
 /*
 ** Coleta valor tag vOutros dos produtos
 */
@@ -4430,7 +4535,8 @@ static function getNVOutros()
 	for nI	:= 1 to len(aDet)
 		oDetProd := aDet[nI]
 		oProd := MsafNFeTag():newMsafNFeTag("prod")
-		nVOutros += if (empty(alltrim(validTagValue("oDetProd:_prod:_vOutro:text"))), 0, val(validTagValue("oDetProd:_prod:_vOutro:text")))
+		// Wellington Santana 07/12/2026 - [RTC-2026/2027] soma o mesmo vOutro gravado no item (XML + IBS + CBS do SAP)
+		nVOutros += val(allTrim(getVOutroItem()))
 	next
 return nVOutros     
 
