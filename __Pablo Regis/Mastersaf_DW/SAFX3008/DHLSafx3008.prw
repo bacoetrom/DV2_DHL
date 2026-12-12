@@ -7,8 +7,12 @@
 /*/{Protheus.doc} DHLSafx3008
 
 Regras e montagem da linha de item para a interface SAFX3008 (Reforma
-Tributaria). Equivale a MontLinha() da especificacao, na granularidade do
-item fiscal.
+Tributaria), conforme o leiaute oficial de 88 posicoes.
+
+A SAFX3008 e COMPLEMENTO da SAFX08: as posicoes 1 a 18 sao a chave de ligacao
+com ela, identica a dela, e o restante e exclusivamente Reforma Tributaria.
+Descricao, CFOP, natureza, quantidade, preco unitario, frete, seguro e
+desconto do item NAO existem neste leiaute e continuam saindo pela SAFX08.
 
 Le o item do cursor aberto pelo SAFX3007MSDW - SFT, produto e os tributos de
 IBS/CBS/IS pre-agregados pela DHLSafxRtc - e o que e do documento chega pelo
@@ -40,6 +44,10 @@ class DHLSafx3008 from DHLSafx
 	method getIten(cField)
 	method getCtxVal(cField)
 	method getPartic(cFldSA1,cFldSA2)
+
+	method cstComum()
+	method baseComum()
+	method itemRef()
 
 endclass
 
@@ -116,8 +124,99 @@ method getPartic(cFldSA1,cFldSA2) class DHLSafx3008
 
 return xValue
 
+/*/{Protheus.doc} cstComum
+CST unico de IBS e CBS do item (posicao 27 do leiaute oficial).
+
+A DHLSafxRtc devolve o CST por sigla de tributo, porque e assim que a CJ3
+grava; o leiaute tem UM campo para os tres. Divergindo entre as siglas o campo
+sai em branco - exportar um dos tres seria afirmar um CST que nao vale para o
+item.
+
+@type   method
+@author Pablo Regis
+@since  11/12/2026
+@return character, CST de IBS/CBS
+/*/
+method cstComum() class DHLSafx3008
+
+	local aCst := {}
+	local cCst := ""
+	local cVal := ""
+	local nI   := 0
+
+	aCst := { ::getIten(RTC_COL_CST_UF), ::getIten(RTC_COL_CST_MU), ::getIten(RTC_COL_CST_CB) }
+
+	for nI := 1 to Len(aCst)
+		cVal := AllTrim(aCst[nI])
+		if Empty(cVal)
+			loop
+		endIf
+		if Empty(cCst)
+			cCst := cVal
+		elseIf cCst != cVal
+			cCst := ""
+			exit
+		endIf
+	next nI
+
+return cCst
+
+/*/{Protheus.doc} baseComum
+Base de calculo unica de IBS e CBS do item (posicao 29 do leiaute oficial).
+
+As bases por sigla NAO se somam: IBS da UF, IBS do Municipio e CBS incidem
+sobre a mesma base. Vale a primeira base com conteudo.
+
+@type   method
+@author Pablo Regis
+@since  11/12/2026
+@return numeric, base de calculo de IBS/CBS
+/*/
+method baseComum() class DHLSafx3008
+
+	local aBase := {}
+	local nBase := 0
+	local nI    := 0
+
+	aBase := { ::getIten(RTC_COL_BAS_UF), ::getIten(RTC_COL_BAS_MU), ::getIten(RTC_COL_BAS_CB) }
+
+	for nI := 1 to Len(aBase)
+		if aBase[nI] != 0
+			nBase := aBase[nI]
+			exit
+		endIf
+	next nI
+
+return nBase
+
+/*/{Protheus.doc} itemRef
+Numero do item do documento referenciado (posicao 88 do leiaute oficial).
+
+O manual determina informar "1" quando o documento referenciado nao tem item.
+Sem documento de origem na SFT o campo sai vazio - nao ha referenciado a
+apontar.
+
+@type   method
+@author Pablo Regis
+@since  11/12/2026
+@return character, item do documento referenciado
+/*/
+method itemRef() class DHLSafx3008
+
+	local cItem := " "
+	local cOrig := AllTrim(::getIten("FT_NFORI"))
+
+	if !Empty(cOrig)
+		cItem := AllTrim(::getIten("FT_ITEMORI"))
+		if Empty(cItem)
+			cItem := SAFX3008_ITEM_REF_UNICO
+		endIf
+	endIf
+
+return cItem
+
 /*/{Protheus.doc} addLine
-Monta a linha do item conforme o leiaute de safx3008.ch.
+Monta a linha do item conforme o leiaute oficial de safx3008.ch.
 
 @type   method
 @author Pablo Regis
@@ -125,114 +224,68 @@ Monta a linha do item conforme o leiaute de safx3008.ch.
 /*/
 method addLine() class DHLSafx3008
 
-	local cChave := ""
+	local cItemRef  := ""
+	local nBcIbsCbs := 0
 
 	if Empty(::aFields)
 		return
 	endIf
 
-	cChave := AllTrim(::getCtxVal("CHVNFE"))
-	if Empty(cChave)
-		cChave := AllTrim(::getIten("FT_CHVNFE"))
-	endIf
-
-	// ---------------------------------------------------------------
-	// Identificacao - o que e do documento vem do contexto
-	// ---------------------------------------------------------------
-	::addField(F3008_COD_EMPRESA   , "SOL")                 // mesmo literal da SAFX08
-	::addField(F3008_COD_ESTAB     , ::getCtxVal("CODESTAB"))
-	::addField(F3008_DATA_FISCAL   , ::getCtxVal("DTESCRIT"))
-	::addField(F3008_NORM_DEV      , ::getCtxVal("TPMOVTO"))
-	::addField(F3008_COD_DOCTO     , "NFE")
-	::addField(F3008_IND_FIS_JUR   , ::getPartic("A1_ZZINDDW", "A2_ZZINDDW"))
-	::addField(F3008_COD_FIS_JUR   , ::getCtxVal("CODFISJUR"))
-	::addField(F3008_NUM_DOCFIS    , ::getCab("F3_NFISCAL"))
-	::addField(F3008_SERIE_DOCFIS  , ::getCab("F3_SERIE"))
-	::addField(F3008_CHAVE_DOCFIS  , cChave)
+	cItemRef  := ::itemRef()
+	nBcIbsCbs := ::baseComum()
 
 	if ::getCtxVal("CTYPE") == "1"
-		::addField(F3008_MOVTO_E_S , SAFX_DOCUMENTO_ENTRADA)
+		::addField(F3008_MOVTO_E_S, SAFX_DOCUMENTO_ENTRADA)
 	else
-		::addField(F3008_MOVTO_E_S , SAFX_DOCUMENTO_SAIDA)
+		::addField(F3008_MOVTO_E_S, SAFX_DOCUMENTO_SAIDA)
 	endIf
 
-	// ---------------------------------------------------------------
-	// Item
-	// ---------------------------------------------------------------
-	::addField(F3008_NUM_ITEM        , ::getIten("FT_ITEM"))
-	::addField(F3008_IND_PRODUTO     , ::getProdType(::getIten("B1_TIPO")))
-	::addField(F3008_COD_PRODUTO     , ::getIten("FT_PRODUTO"))
-	::addField(F3008_DESCRICAO_COMPL , ::getIten("B1_DESC"))
-	::addField(F3008_COD_NBM         , ::getIten("B1_POSIPI"))
-	::addField(F3008_COD_CFO         , ::getIten("FT_CFOP"))
-	::addField(F3008_COD_NATUREZA_OP , ::getIten("FT_NATOPER"))
-	::addField(F3008_QUANTIDADE      , ::getIten("FT_QUANT")  , .F.)
-	::addField(F3008_COD_MEDIDA      , ::getIten("B1_UM"))
-	::addField(F3008_VLR_UNIT        , ::getIten("FT_PRCUNIT"), .F.)
-	::addField(F3008_VLR_ITEM        , ::getIten("FT_TOTAL")  , .F.)
-	::addField(F3008_VLR_DESCONTO    , ::getIten("FT_DESCONT"), .F.)
-	::addField(F3008_VLR_FRETE_ITEM  , ::getIten("FT_FRETE")  , .F.)
-	::addField(F3008_VLR_SEGURO_ITEM , ::getIten("FT_SEGURO") , .F.)
-	::addField(F3008_VLR_OUTRAS_ITEM , ::getIten("FT_DESPESA"), .F.)
-
-	// ---------------------------------------------------------------
-	// IBS estadual, IBS municipal, CBS e Imposto Seletivo do item.
-	// lFormatZero = .F.: item sem tributo novo exporta zero, nao o
-	// marcador de nulo "@" - ver PEND-04 na documentacao da interface.
-	// ---------------------------------------------------------------
-	::addField(F3008_COD_CLASS_TRIB   , ::getIten(RTC_COL_CLSTRIB))
-
-	::addField(F3008_VLR_BASE_IBS_UF  , ::getIten(RTC_COL_BAS_UF), .F.)
-	::addField(F3008_ALIQ_IBS_UF      , ::getIten(RTC_COL_ALQ_UF), .F.)
-	::addField(F3008_VLR_IBS_UF       , ::getIten(RTC_COL_VLR_UF), .F.)
-	::addField(F3008_CST_IBS_UF       , ::getIten(RTC_COL_CST_UF))
-
-	::addField(F3008_VLR_BASE_IBS_MUN , ::getIten(RTC_COL_BAS_MU), .F.)
-	::addField(F3008_ALIQ_IBS_MUN     , ::getIten(RTC_COL_ALQ_MU), .F.)
-	::addField(F3008_VLR_IBS_MUN      , ::getIten(RTC_COL_VLR_MU), .F.)
-	::addField(F3008_CST_IBS_MUN      , ::getIten(RTC_COL_CST_MU))
-
-	::addField(F3008_VLR_BASE_CBS     , ::getIten(RTC_COL_BAS_CB), .F.)
-	::addField(F3008_ALIQ_CBS         , ::getIten(RTC_COL_ALQ_CB), .F.)
-	::addField(F3008_VLR_CBS          , ::getIten(RTC_COL_VLR_CB), .F.)
-	::addField(F3008_CST_CBS          , ::getIten(RTC_COL_CST_CB))
-
-	::addField(F3008_VLR_BASE_IS      , ::getIten(RTC_COL_BAS_IS), .F.)
-	::addField(F3008_ALIQ_IS          , ::getIten(RTC_COL_ALQ_IS), .F.)
-	::addField(F3008_VLR_IS           , ::getIten(RTC_COL_VLR_IS), .F.)
-	::addField(F3008_CST_IS           , ::getIten(RTC_COL_CST_IS))
-
-	// ---------------------------------------------------------------
-	// Documento e item de origem
-	// ---------------------------------------------------------------
-	::addField(F3008_NUM_DOCFIS_REF   , ::getIten("FT_NFORI"))
-	::addField(F3008_SERIE_DOCFIS_REF , ::getIten("FT_SERORI"))
-	::addField(F3008_NUM_ITEM_REF     , ::getIten("FT_ITEMORI"))
+	::addField(F3008_COD_EMPRESA                     , "SOL")
+	::addField(F3008_COD_ESTAB                       , ::getCtxVal("CODESTAB"))
+	::addField(F3008_DATA_FISCAL                     , ::getCtxVal("DTFISCAL"))
+	::addField(F3008_NORM_DEV                        , ::getCtxVal("TPMOVTO"))
+	::addField(F3008_COD_DOCTO                       , "NFE")
+	::addField(F3008_IND_FIS_JUR                     , ::getPartic("A1_ZZINDDW", "A2_ZZINDDW"))
+	::addField(F3008_COD_FIS_JUR                     , ::getCtxVal("CODFISJUR"))
+	::addField(F3008_NUM_DOCFIS                      , ::getCab("F3_NFISCAL"))
+	::addField(F3008_SERIE_DOCFIS                    , ::getCab("F3_SERIE"))
+	::addField(F3008_IND_BEM_PATR                    , SAFX3008_BEM_PRODUTO)
+	::addField(F3008_IND_PRODUTO                     , ::getProdType(::getIten("B1_TIPO")))
+	::addField(F3008_COD_PRODUTO                     , ::getIten("FT_PRODUTO"))
+	::addField(F3008_COD_UND_PADRAO                  , ::getIten("B1_UM"))
+	::addField(F3008_NUM_ITEM                        , ::getIten("FT_ITEM"))
+	::addField(F3008_CST_IS                          , ::getIten(RTC_COL_CST_IS))
+	::addField(F3008_CCLASS_IS                       , ::getIten(RTC_COL_CLS_IS))
+	::addField(F3008_BC_IS                           , ::getIten(RTC_COL_BAS_IS)                 , .F.)
+	::addField(F3008_ALIQ_IS                         , ::getIten(RTC_COL_ALQ_IS)                 , .F.)
+	::addField(F3008_VLR_IS                          , ::getIten(RTC_COL_VLR_IS)                 , .F.)
+	::addField(F3008_CST_IBS_CBS                     , ::cstComum())
+	::addField(F3008_CCLASS_IBS_CBS                  , ::getIten(RTC_COL_CLS_IC))
+	::addField(F3008_BC_IBS_CBS                      , nBcIbsCbs                                 , .F.)
+	::addField(F3008_ALIQ_IBS_UF                     , ::getIten(RTC_COL_ALQ_UF)                 , .F.)
+	::addField(F3008_VLR_IBS_UF                      , ::getIten(RTC_COL_VLR_UF)                 , .F.)
+	::addField(F3008_ALIQ_CBS                        , ::getIten(RTC_COL_ALQ_CB)                 , .F.)
+	::addField(F3008_VLR_CBS                         , ::getIten(RTC_COL_VLR_CB)                 , .F.)
+	::addField(F3008_VLR_TOT_ITEM                    , ::getIten("FT_TOTAL")                     , .F.)
+	::addField(F3008_NUM_ITEM_DOC_REFER              , cItemRef)
 
 	::notFieldRequired()
 
 return
 
 /*/{Protheus.doc} notFieldRequired
-Posicoes preenchidas em branco ou com zero, por decisao ou por pendencia
-documentada. Toda posicao tem de ser preenchida: MsafDWFile:write()
+Posicoes do leiaute oficial que esta rotina nao tem como preencher hoje, com o
+motivo de cada grupo. Toda posicao tem de ser preenchida: MsafDWFile:write()
 concatena a linha inteira e um nil derruba o processamento.
 
-Pendencias que esta rotina NAO tem como resolver hoje:
+Campo de valor e de percentual sai ZERO (lFormatZero = .F.); campo de codigo e
+de indicador sai com o marcador de nulo. Nenhum valor e estimado. Mesma
+justificativa de origem registrada em DHLSafx3007:notFieldRequired().
 
-  PEND-01  Reducao de base, diferimento e credito presumido de IBS/CBS - os
-           campos correspondentes da F2D nao estao confirmados no dicionario.
-           Saem zerados; nao sao estimados. Conferir com a consulta ao SX3
-           registrada em DHLSafx3007:notFieldRequired().
-
-  PEND-02  Chave do documento referenciado. A SFT guarda numero, serie e
-           item de origem, nao a chave. Quem resolve documento referenciado
-           hoje e a familia DHLSafx116.
-
-  PEND-05  Unidade de medida: esta saindo a unidade padrao do produto
-           (B1_UM). A unidade da linha esta em D1_UM / D2_UM, que exigiria
-           juntar SD1/SD2 ao cursor de itens. Confirmar no manual qual das
-           duas a interface espera antes de trocar.
+ATENCAO - o leiaute oficial nao tem IBS municipal detalhado no item (pendencia
+EST-04): aliquota, valor, diferimento e tributacao regular municipais existem
+somente na SAFX3007. Por isso nao ha o que preencher aqui, e nao porque falte
+origem.
 
 @type   method
 @author Pablo Regis
@@ -240,24 +293,91 @@ Pendencias que esta rotina NAO tem como resolver hoje:
 /*/
 method notFieldRequired() class DHLSafx3008
 
-	::addField(F3008_SUB_SERIE_DOCFIS , " ")
+	// PEND-03 - Subserie: a SAFX08 tambem exporta em branco.
+	::addField(F3008_SUB_SERIE_DOCFIS                , " ")
 
-	// PEND-01 - sem campo confirmado na F2D
-	::addField(F3008_VLR_RED_IBS_UF       , 0, .F.)
-	::addField(F3008_VLR_DIF_IBS_UF       , 0, .F.)
-	::addField(F3008_VLR_CRED_PRES_IBS_UF , 0, .F.)
-	::addField(F3008_VLR_RED_IBS_MUN      , 0, .F.)
-	::addField(F3008_VLR_DIF_IBS_MUN      , 0, .F.)
-	::addField(F3008_VLR_CRED_PRES_IBS_MUN, 0, .F.)
-	::addField(F3008_VLR_RED_CBS          , 0, .F.)
-	::addField(F3008_VLR_DIF_CBS          , 0, .F.)
-	::addField(F3008_VLR_CRED_PRES_CBS    , 0, .F.)
+	// PEND-17 - Codigo do bem e do incorporador: o proprio manual determina que nao
+	// sejam preenchidos quando IND_BEM_PATR = "N", que e o caso desta
+	// interface. Mesmo tratamento da SAFX08 (DHLSafx08.prw:472-473).
+	::addField(F3008_COD_BEM                         , " ")
+	::addField(F3008_COD_INC_BEM                     , " ")
 
-	// PEND-02
-	::addField(F3008_CHAVE_DOCFIS_REF , " ")
+	// PEND-12 - Aliquota especifica por unidade de medida do Imposto Seletivo (ad rem).
+	::addField(F3008_ALIQ_ESP_UNID_MED_APR_IS        , 0, .F.)
 
-	// rastreio - semantica a confirmar no manual oficial
-	::addField(F3008_IDENTIF_DOCFIS   , " ")
-	::addField(F3008_COD_SISTEMA_ORIG , " ")
+	// PEND-12 - Unidade de medida tributavel e quantidade tributavel do IS.
+	::addField(F3008_UNID_MED_TRIBUT_IS              , " ")
+	::addField(F3008_QTD_TRIB_IS                     , 0, .F.)
+
+	// PEND-13 - Valor monetario do documento referenciado nao incluido no IBS/CBS.
+	::addField(F3008_VLR_MON_DOCREF_N_INC_IBS_CBS    , 0, .F.)
+
+	// PEND-01 - Diferimento, tributo devolvido, reducao de aliquota e aliquota efetiva do
+	// IBS da UF: a F2D traz base, aliquota e valor; nao traz esses campos.
+	::addField(F3008_PERC_DIF_IBS_UF                 , 0, .F.)
+	::addField(F3008_VLR_DIF_IBS_UF                  , 0, .F.)
+	::addField(F3008_VLR_TRIB_DEV_IBS_UF             , 0, .F.)
+	::addField(F3008_PERC_RED_ALIQ_IBS_UF            , 0, .F.)
+	::addField(F3008_ALIQ_EFET_IBS_UF                , 0, .F.)
+
+	// PEND-01 - Mesmos campos na CBS, mais o valor bruto da operacao.
+	::addField(F3008_PERC_DIF_CBS                    , 0, .F.)
+	::addField(F3008_VLR_DIF_CBS                     , 0, .F.)
+	::addField(F3008_VLR_BRUTO_CBS                   , 0, .F.)
+	::addField(F3008_VLR_TRIB_DEV_CBS                , 0, .F.)
+	::addField(F3008_PERC_RED_ALIQ_CBS               , 0, .F.)
+	::addField(F3008_ALIQ_EFET_CBS                   , 0, .F.)
+
+	// PEND-14 - Tributacao regular: CST, classificacao, aliquotas e valores que o item
+	// teria sem o beneficio.
+	::addField(F3008_CST_TRIB_REG_IBS_CBS            , " ")
+	::addField(F3008_CCLASS_TRIB_REG_IBS_CBS         , " ")
+	::addField(F3008_ALIQ_TRIB_REG_IBS_UF            , 0, .F.)
+	::addField(F3008_VLR_TRIB_REG_TRIB_IBS_UF        , 0, .F.)
+	::addField(F3008_ALIQ_TRIB_REG_CBS               , 0, .F.)
+	::addField(F3008_VLR_TRIB_REG_TRIB_CBS           , 0, .F.)
+
+	// PEND-15 - Credito presumido de IBS e de CBS.
+	::addField(F3008_CCLASS_CRED_PRES_IBS            , " ")
+	::addField(F3008_CCLASS_CRED_PRES_CBS            , " ")
+	::addField(F3008_PERC_CRED_PRES_IBS              , 0, .F.)
+	::addField(F3008_ALIQ_CRED_PRES_IBS              , 0, .F.)
+	::addField(F3008_VLR_CRED_PRES_IBS               , 0, .F.)
+	::addField(F3008_VLR_CRED_PRES_C_SUS_IBS         , 0, .F.)
+	::addField(F3008_PERC_CRED_PRES_CBS              , 0, .F.)
+	::addField(F3008_ALIQ_CRED_PRES_CBS              , 0, .F.)
+	::addField(F3008_VLR_CRED_PRES_CBS               , 0, .F.)
+	::addField(F3008_VLR_CRED_PRES_C_SUS_CBS         , 0, .F.)
+
+	// PEND-16 - Monofasia: quantidade tributada, aliquotas ad rem, valores, retencao,
+	// retido anteriormente e diferimento monofasico.
+	::addField(F3008_QTD_TRIB_MONO_IBS_CBS           , 0, .F.)
+	::addField(F3008_ALIQ_AD_REM_IBS                 , 0, .F.)
+	::addField(F3008_ALIQ_AD_REM_CBS                 , 0, .F.)
+	::addField(F3008_VLR_MONO_IBS                    , 0, .F.)
+	::addField(F3008_VLR_MONO_CBS                    , 0, .F.)
+	::addField(F3008_QTD_TRIB_RET_MONO_IBS_CBS       , 0, .F.)
+	::addField(F3008_ALIQ_AD_REM_RET_IBS             , 0, .F.)
+	::addField(F3008_VLR_MONO_RET_IBS                , 0, .F.)
+	::addField(F3008_ALIQ_AD_REM_RET_CBS             , 0, .F.)
+	::addField(F3008_VLR_MONO_RET_CBS                , 0, .F.)
+	::addField(F3008_QTD_TRIB_RET_ANT_IBS_CBS        , 0, .F.)
+	::addField(F3008_ALIQ_AD_REM_RET_ANT_IBS         , 0, .F.)
+	::addField(F3008_VLR_RET_ANT_IBS                 , 0, .F.)
+	::addField(F3008_ALIQ_AD_REM_RET_ANT_CBS         , 0, .F.)
+	::addField(F3008_VLR_RET_ANT_CBS                 , 0, .F.)
+	::addField(F3008_PERC_DIF_MONO_IBS               , 0, .F.)
+	::addField(F3008_VLR_MONO_DIF_IBS                , 0, .F.)
+	::addField(F3008_PERC_DIF_MONO_CBS               , 0, .F.)
+	::addField(F3008_VLR_MONO_DIF_CBS                , 0, .F.)
+
+	// PEND-11 - Compras governamentais: aliquotas e valores de IBS UF, IBS Municipio e
+	// CBS.
+	::addField(F3008_ALIQ_IBS_UF_COMPRA_GOVERN       , 0, .F.)
+	::addField(F3008_VLR_IBS_UF_COMPRA_GOVERN        , 0, .F.)
+	::addField(F3008_ALIQ_IBS_MUN_COMPRA_GOVERN      , 0, .F.)
+	::addField(F3008_VLR_IBS_MUN_COMPRA_GOVERN       , 0, .F.)
+	::addField(F3008_ALIQ_CBS_COMPRA_GOVERN          , 0, .F.)
+	::addField(F3008_VLR_CBS_COMPRA_GOVERN           , 0, .F.)
 
 return

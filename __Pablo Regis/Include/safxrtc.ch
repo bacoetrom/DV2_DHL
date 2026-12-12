@@ -35,8 +35,18 @@
 #define RTC_COL_VLR_IS    "RTCVLRIS"
 #define RTC_COL_CST_IS    "RTCCSTIS"
 
-// Classificacao tributaria (cClassTrib) - campo da CJ3 definido em ZZ_SFXCCLT
-#define RTC_COL_CLSTRIB   "RTCCLSTR"
+// Classificacao tributaria (cClassTrib) - campo da CJ3 definido em ZZ_SFXCCLT.
+// Duas colunas, e nao uma: o leiaute oficial pede o cClassTrib do IBS/CBS
+// (SAFX3007 posicao 38, SAFX3008 posicao 28) separado do cClassTrib do
+// Imposto Seletivo (SAFX3007 posicao 30, SAFX3008 posicao 20).
+#define RTC_COL_CLS_IC    "RTCCLSIC"
+#define RTC_COL_CLS_IS    "RTCCLSIS"
+
+// Sentinela usada no lugar de um codigo de tributo nao configurado. Sem ela a
+// comparacao viraria TRIB = '' e, em banco que nao equipara string vazia a
+// nulo, todo registro da F2D com tributo em branco entraria como se fosse o
+// tributo nao configurado.
+#define RTC_TRIB_NAOCFG   "<NAOCFG>"
 
 // Parametros (SX6) e defaults. Os tres primeiros ja existem no projeto,
 // usados tambem pelo DHLIdManager.prw.

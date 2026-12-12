@@ -1,0 +1,435 @@
+SAFX3007;(*);1;C¢digo da Empresa;COD_EMPRESA;Campo destinado ao c¢digo da Empresa.;3;A
+SAFX3007;(*);2;C¢digo do Estabelecimento;COD_ESTAB;Campo destinado ao c¢digo do Estabelecimento.;6;A
+SaFX3007;(*);3;Data da Escrita Fiscal;DATA_FISCAL;Informar Ö data fiscal contida na SAFX07, que est† definida da seguinte maneira:               ;8;N
+;;;;;"-Notas de entrada = Data de sa°da/recebimento (campo 20 da SAFX07);                                                                          ";;
+;;;;;-Notas de sa°da = Data da emiss∆o do documento.         ;;
+;;;;;"Nos casos onde houver parametrizaá∆o em ""M¢dulo: B†sicos > ParÉmetros, Menu: Preliminares > Parametrizaá∆o para Data Fiscal"", ent∆o considerar a DATA FISCAL como sendo a Data de sa°da/Recebimento da mercadoria (campo 20 da SAFX07) para documentos de mercadoria (COD_CLASS_DOC_FIS ""1"", ""3"" e ""7"").";;
+SAFX3007;(*);4;Movimento Entrada/Sa°da;MOVTO_E_S;Informar o Movimento Entrada/Sa°da, de acordo com:;1;A
+;;;;;"1 - Documento de Entrada, Documento de Terceiros;";;
+;;;;;"2 - Documento de Entrada emitida pelo Estabelecimento, acolhendo Notas de Produtores Agropecu†rios;";;
+;;;;;"3 - Documento de Entrada emitida pelo Estabelecimento, por retorno de mercadorias n∆o entregues ao destinat†rio;                                                                                                                                       ";;
+;;;;;"4 - Documento de Entrada emitida pelo Estabelecimento, outros motivos legais;";;
+;;;;;"5 - Documento de Entrada emitida pelo Estabelecimento, globalizando Conhecimento de Frete ou Material Uso/Consumo;";;
+;;;;;9 - Documento de Sa°da.;;
+SAFX3007;(*);5;Normal ou Devoluá∆o;NORM_DEV;Informar o motivo da Entrada / Sa°da, de acordo com:;1;A
+;;;;;"1 - Normal;";;
+;;;;;2 - Devoluá∆o (Quando se tratar de Devoluá∆o de Mercadorias- Produtos, Insumos, Materiais Uso/Consumo, Ativo, etc., previstos em legislaá∆o).;;
+SAFX3007;(*);6;Tipo do Documento;COD_DOCTO;Informar o Tipo de Documento de acordo com a Tabela de Tipo de Documentos  (SAFX2005) -  (Duplicata,  Fatura,  Nota  Fiscal  Fatura,  Recibo  e  etc. ... ).;5;A
+;;;;;Quando se trata de Documentos Fiscais Modelos 2B, 2C ou 2D informar ?MRC?.;;
+;;;;;O MasterSAF definiu um Tipo de Documento ?CIAP? para atender a escrituraá∆o dos CrÇditos de 1/48 avos para o Estado de MG, que exige que estes crÇditos sejam listados no Livro Registro de Entradas.;;
+;;;;;De acordo com as alteraá‰es nas Legislaá‰es de ECF, Ç necess†rio que o C¢digo a ser utilizado para a Escrituraá∆o do Resumo Di†rio de ECF no Livro Registro de Sa°das seja informado ?CF?, a Partir do Convànio ICMS No 50/00 (15/09/00).;;
+;;;;;Para os Resumos Di†rios ou por Ciclo de Faturamento referentes a Telecomunicaá‰es, Energia ElÇtrica e Contas de Fornecimento de G†s Canalizado, o cliente poder† criar uma Codificaá∆o que deve ser registrada na ?Tabela de Tipos de Documentos Fiscais?.;;
+;;;;;ê importante salientar que este dado n∆o mais Ç requerido para a IN SRF 86/01, mas Ç obrigat¢rio para a Escrituraá∆o dos Livros Fiscais do Convànio ICMS 57/95 e suas alteraá‰es.;;
+SAFX3007;(*);7;Indicador Pessoa F°sica/Jur°dica;IND_FIS_JUR;Informar o Indicador de Pessoa F°sica/Jur°dica relacionada (SAFX04), conforme segue:;1;A
+;;;;;"1 - Fornecedor;";;
+;;;;;"2 - Cliente;";;
+;;;;;"3 - Estabelecimento;";;
+;;;;;"4 - Transportadora;";;
+;;;;;5 - Cliente/Fornecedor/Transportadora.;;
+;;;;;Para a IN SRF 86/01 a Identificaá∆o se Ç fornecedor, cliente, transportadora n∆o tem significado, apenas deve ser informado o cadastro e as respectivas alteraá‰es referentes ao per°odo de abrangància de dados solicitados na Intimaá∆o. Esta discriminaá∆o foi introduzida pelo MasterSAF para atender as necessidades de estrutura de dados de nossos clientes e que n∆o interferem nos dados a serem fornecidos ao Fisco.;;
+SAFX3007;(*);8;C¢digo/Destinat†rio/Emitente/ Remetente;COD_FIS_JUR;Informar o C¢digo/Destinat†rio/Emitente/ Remetente. Deve estar registrado na Tabela de Pessoa F°sica/Jur°dica (SAFX04).;14;A
+;;;;;Quando se tratar de Outros Documentos Fiscais, tais como Resumo de ECF ou por Ciclo de Faturamento de Telecomunicaá‰es, Energia ElÇtrica e G†s Canalizado pode-se informar  o C¢digo do Estabelecimento.;;
+;;;;;Outra quest∆o a ser levantada, Ç que o Cliente MasterSAF, pode tratar este C¢digo seja ele Um C¢digo Interno, ou sejam os C¢digos de Cadastros na SRF se for CPF ou MF se for um CNPJ. Ou seja, se o Sistema transacional trabalhar com CFP e CNPJ, estes c¢digos tambÇm poder∆o ser os CFP e CNPJ.;;
+;;;;;ê recomend†vel que o tratamento seja o mesmo do Sistema transacional para evitar transtornos, embora qualquer soluá∆o atender† ao Fisco, seja c¢digo Interno ou C¢digos de Cadastros na SRF e MF.;;
+;;;;;Obs.: Para o Convànio 51/00, este campo deve ser preenchido da seguinte forma:;;
+;;;;;"? Faturamento Direto para Leasing - Informar o Destinat†rio da Nota Fiscal de Leasing, no caso a Financeira do Ve°culo;";;
+;;;;;? Faturamento Direto - Informar o Dealer de Entrega do Ve°culo (Concession†ria).;;
+SAFX3007;(*);9;N£mero do Documento Fiscal/ N£mero do Mapa Resumo de Caixa;NUM_DOCFIS;Informar o N£mero do Documento Fiscal.;12;A
+;;;;;Quando se tratar de Tipo de Documento Fiscal Modelo 2B, 2C ou 2D informar o N£mero do Mapa de Resumo. Da mesma forma, quando se tratar de Resumos Di†rios referentes a Escrituraá∆o de Documentos Fiscais de Telecomunicaá‰es, Energia ElÇtrica ou G†s Canalizado, pode-se informar o N£mero do Resumo, ou um N£mero Sequencial para o Campo ? N£mero do Documento.;;
+;;;;;O N£mero do Documento Fiscal deve ter tamanho de 6 (seis) d°gitos, que podem ser alinhados a esquerda ou a direita, porÇm com os 6 (seis) d°gitos completos.;;
+;;;;;Para o Setor de Telecomunicaá‰es j† est∆o previstos N£meros com 9 (nove) D°gitos, que tambÇm devem ser alinhados a esquerda ou a direita, uma vez que o MasterSAF define este campo com 12 (doze) d°gitos.;;
+;;;;;As instruá‰es do Convànio ICMS No 57/95 determina que n£meros de Documentos Fiscais com N£meros acima de 6 (seis) d°gitos, sejam truncados nos d°gitos mais significativos.;;
+SAFX3007;;10;SÇrie do Documento Fiscal;SERIE_DOCFIS;Informar a SÇrie do Documento Fiscal.;3;A
+;;;;;A ausància deste dado deve ser representada com espaáos ou nulo. Quando se trata de Documentos Fiscais Modelos 2B, 2C ou 2D informar ?CMR?.;;
+;;;;;Com as alteraá‰es introduzidas na Legislaá∆o os Campos de SÇries para ECF devem conter a informaá∆o ?ECF?, a Partir do Convànio ICMS No 50/00 (15/09/00).;;
+;;;;;Quando se Tratar da Escrituraá∆o dos Mapas Resumos de Telecomunicaá‰es, Energia ElÇtrica e G†s Canalizado os campos devem vir Nulos, a n∆o ser que haja uma AIDF que contemple este resumo como Uma Obrigaá∆o Acess¢ria, tal como os Resumos Di†rios de ECF.;;
+SAFX3007;;11;SubsÇrie do Documento Fiscal;SUB_SERIE_DOCFIS;Informar a SubsÇrie do Documento Fiscal.;2;A
+;;;;;A ausància deste dado deve ser representada com espaáos ou nulo. Quando se trata de Documentos Fiscais Modelos 2B, 2C ou 2D informar ?CMR?.;;
+;;;;;Com as alteraá‰es introduzidas na Legislaá∆o os Campos de SÇries para ECF devem conter a informaá∆o ?ECF?, a Partir do Convànio ICMS No 50/00 (15/09/00).Quando se Tratar da Escrituraá∆o dos Mapas Resumos de Telecomunicaá‰es, Energia ElÇtrica e G†s Canalizado os campos devem vir Nulos, a n∆o ser que haja uma AIDF que contemple este resumo como Uma Obrigaá∆o Acess¢ria, tal como os Resumos Di†rios de ECF.;;
+SAFX3007;;12;C¢digo do Munic°pio de consumo, fato gerador do IBS / CBS;COD_MUN_FT_GER_IBS_CBS;Informar o munic°pio de ocorrància do fato gerador do fato gerador do IBS / CBS. Campo preenchido somente quando ?indPres = 5 (Operaá∆o presencial, fora do estabelecimento)? e n∆o tiver endereáo do destinat†rio (Grupo: E05) ou local de entrega (Grupo: G01);7;N
+SAFX3007;(*);13;Tipo de Chave DF-e;TIPO_CHAVE_DFE;Documento fiscal a que se refere a chaveDfe que seja um dos documentos do Reposit¢rio Nacional.;1;N
+;;;;;Lista de Valores v†lidos:;;
+;;;;;1-NFS-e;;
+;;;;;2-NF-e;;
+;;;;;3-CT-e;;
+;;;;;9-Outro;;
+SAFX3007;;14;Descriá∆o de chave DF-e;DESC_CHAVE_DFE;Descriá∆o da DF-e a que se refere a chaveDfe que seja um dos documentos do Reposit¢rio Nacional.;255;A
+;;;;;Deve ser preenchido apenas quando tipoChaveDFe=9 (Outro).;;
+SAFX3007;;15;Finalidade da Emiss∆o (NF-e);FINALIDADE_EMISSAO_NFE;Informar a finalidade da NF-e.;1;N
+;;;;;Lista de Valores V†lidos:;;
+;;;;;"1 - NF-e normal;";;
+;;;;;"2 - NF-e complementar;";;
+;;;;;"3 - NF-e de ajuste;";;
+;;;;;"4 - Devoluá∆o de mercadoria;";;
+;;;;;"5 - Nota de crÇdito;";;
+;;;;;"6 - Nota de dÇbito;";;
+;;;;;;;
+;;;;;Campo de preenchimento obrigat¢rio, quando se tratar de NF-e.;;
+SAFX3007;;16;Finalidade da emiss∆o (NFS-e);FINALIDADE_EMISSAO_NFSE;Indicador da finalidade da emiss∆o de NFS-e;1;N
+;;;;;0-NFS-e regular;;
+;;;;;;;
+;;;;;Campo de preenchimento obrigat¢rio, quando se tratar de NFS-e.;;
+SAFX3007;;17;Tipo de Nota de DÇbito;TIPO_NF_DEBITO;Informar o tipo de Nota de DÇbito.;2;A
+;;;;;Lista de valores v†lidos:;;
+;;;;;"01 - Transferància de crÇditos para Cooperativas;";;
+;;;;;"02 - Anulaá∆o de CrÇdito por Sa°das Imunes/Isentas;";;
+;;;;;"03 - DÇbitos de notas fiscais n∆o processadas na apuraá∆o;";;
+;;;;;"04 - Multa e juros;";;
+;;;;;"05 - Transferància de crÇdito de sucess∆o;";;
+;;;;;"06 - Pagamento antecipado;";;
+;;;;;07 - Perda em estoque;;
+SAFX3007;;18;Tipo de Nota de CrÇdito ;TIPO_NF_CREDITO;Informar o tipo de Nota de CrÇdito.;2;A
+;;;;;Lista de valores v†lidos:;;
+;;;;;"01 - Multa e juros;";;
+;;;;;02 - Apropriaá∆o de crÇdito presumido de IBS sobre o saldo devedor na ZFM (art. 450, ı 1ß, LC 214/25);;
+SAFX3007;;19;Indica operaá∆o com Consumidor final;IND_OPER_FINAL;Informar a indicaá∆o da operaá∆o com Consumidor final.quando NF-e;1;N
+;;;;;Lista de valores v†lidos:;;
+;;;;;nulo,;;
+;;;;;"0 - Normal;";;
+;;;;;1 - Consumidor final.;;
+SAFX3007;;20;Indica operaá∆o de uso ou consumo pessoal;IND_OPER_USO_CONS_PESSOAL;Indica operaá∆o de uso ou consumo pessoal, quando NFS-e;1;N
+;;;;;Lista de valores v†lidos:;;
+;;;;;nulo,;;
+;;;;;0-N∆o;;
+;;;;;1-Sim;;
+SAFX3007;;21;Indicador da operaá∆o de fornecimento;IND_OPER_FORNECIMENTO;Informar o c¢digo do indicador da operaá∆o de forncecimento, conforme tabela c¢digo indicador de operaá∆o (TACES120 - Tabela de C¢digos de Indicadores das Operaá‰es de Consumo - Reforma Tribut†ria);10;A
+;;;;;;;
+;;;;;Campo de preenchimento obrigat¢rio, quando se tratar de NFS-e.;;
+SAFX3007;;22;Destinat†rio dos Serviáos;IND_DESTINATARIO_SERVICO;A respeito do Destinat†rio dos serviáos.;1;N
+;;;;;Lista de Valores V†lidos:;;
+;;;;;"0 ? o destinat†rio Ç o pr¢prio tomador/adquirente identificado na NFS-e (tomador=adquirente=destinat†rio);";;
+;;;;;"1 ? o destinat†rio n∆o Ç o pr¢prio adquirente, podendo ser outra pessoa, f°sica ou jur°dica (ou equiparada), ou um estabelecimento diferente do indicado como tomador (tomador=adquirente?destinat†rio);";;
+;;;;;;;
+;;;;;Campo de preenchimento obrigat¢rio, quando se tratar de NFS-e.;;
+SAFX3007;;23;Indicador de presenáa do comprador no estabelecimento comercial no momento da operaá∆o;IND_COMPRA_MOMENTO_OPER;Informar o indicador de presenáa do comprador no estabelecimento comercial no momento da operaá∆o;1;N
+;;;;;Lista de valores v†lidos:;;
+;;;;;"0 - N∆o se aplica (por exemplo, Nota Fiscal complementar ou de ajuste); 1 - Operaá∆o presencial;";;
+;;;;;"2 - Operaá∆o n∆o presencial, pela Internet;";;
+;;;;;"3 - Operaá∆o n∆o presencial, Tele atendimento;";;
+;;;;;"4 - NFC-e em operaá∆o com entrega a domic°lio;";;
+;;;;;"5 - Operaá∆o presencial, fora do estabelecimento;";;
+;;;;;9 - Operaá∆o n∆o presencial, outros.;;
+SAFX3007;;24;Indicador de intermediador/marketplace;IND_INTERM;Informar o indicador de intermediador/marketplace.;1;N
+;;;;;Lista de v†lores v†lidos:;;
+;;;;;0 - Operaá∆o sem intermediador (em site ou plataforma pr¢pria);;
+;;;;; 1 - Operaá∆o em site ou plataforma de terceiros (intermediadores/marketplace);;
+SAFX3007;;25;Indicador de compra governamental;IND_COMPRA_GOVERN;Informar o indicador de compra governamental.;1;N
+;;;;;Lista de valores v†lidos:;;
+;;;;;"0 - N∆o;";;
+;;;;;1 - Sim;;
+SAFX3007;;26;Tipo de Operaá∆o com Entes Governamentais ou outros serviáos sobre bens im¢veis;TIPO_OPERACAO;Tipo de Operaá∆o com Entes Governamentais ou outros;1;N
+;;;;;serviáos sobre bens im¢veis:;;
+;;;;;"1 ? Fornecimento com pagamento posterior;";;
+;;;;;"2 - Recebimento do pagamento com fornecimento j† realizado;";;
+;;;;;"3 ? Fornecimento com pagamento j† realizado;";;
+;;;;;"4 ? Recebimento do pagamento com fornecimento posterior;";;
+;;;;;5 ? Fornecimento e recebimento do pagamento concomitantes.;;
+SAFX3007;;27;Tipo de ente governamental;TIPO_ENTE_GOVERN;Informar o tipo de ente governamental.;1;N
+;;;;;Lista de Valores V†lidos:;;
+;;;;;1-Uni∆o;;
+;;;;;2-Estado;;
+;;;;;3-Distrito Federal;;
+;;;;;4-Munic°pio;;
+SAFX3007;;28;Percentual de reduá∆o de aliquota em compra governamental ;PERC_RED_ALIQ_COMPRA_GOVERN;Informar o percentual de reduá∆o de al°quota em compra governamental conforme o art. 473 da LC 214/2024.;003V004;N
+SAFX3007;;29;C¢digo de Situaá∆o Tribut†ria do Imposto Seletivo;CST_IS;Informar o c¢digo de Situaá∆o Tribut†ria do Imposto Seletivo. Utilizar tabela CST do Imposto Seletivo ;3;A
+SAFX3007;;30;C¢digo de Classificaá∆o Tribut†ria do Imposto Seletivo;CCLASS_IS;Informar o c¢digo de Classificaá∆o Tribut†ria do Imposto Seletivo. Utilizar tabela cClassTribIS;6;A
+SAFX3007;;31;Valor da Base de C†lculo do Imposto Seletivo;BC_IS;Informar o valor da Base de C†lculo do Imposto Seletivo.;015V002;N
+SAFX3007;;32;Al°quota do Imposto Seletivo ;ALIQ_IS;Informar a al°quota do Imposto Seletivo.;003V004;N
+SAFX3007;;33;Al°quota espec°fica por unidade de medida apropriada do Imposto Seletivo;ALIQ_ESP_UNID_MED_APR_IS;Informar a al°quota espec°fica por unidade de medida apropriada do Imposto Seletivo.;003V004;N
+SAFX3007;;34;Valor do Imposto Seletivo;VLR_IS;Informar o valor do Imposto Seletivo.;015V002;N
+SAFX3007;;35;Unidade de Medida Tribut†vel do Imposto Seletivo;UNID_MED_TRIBUT_IS;Informar a unidade de Medida Tribut†vel do Imposto Seletivo.;6;A
+SAFX3007;;36;Quantidade Tribut†vel do Imposto Seletivo;QTD_TRIB_IS;Informar a quantidade Tribut†vel do Imposto Seletivo.;011V004;N
+SAFX3007;;37;C¢digo de Situaá∆o Tribut†ria do IBS e CBS;CST_IBS_CBS;Informar o c¢digo de Situaá∆o Tribut†ria do IBS e CBS. Utilizar tabela CST do IBS/CBS;3;A
+;;;;;;;
+;;;;;Validaá∆o:;;
+;;;;;O c¢digo deve estar previamente cadastrado na TACES115- Tabela de C¢digo de Situaá∆o Tribut†ria do IBS e da CBS - Reforma Tribut†ria;;
+SAFX3007;;38;C¢digo de Classificaá∆o Tribut†ria do IBS e CBS;CCLASS_IBS_CBS;Informar o c¢digo de Classificaá∆o Tribut†ria do IBS e CBS. Utilizar o c¢digo cClassTrib da tabela CAD_CST_IBS_CBS_x_CCLASS_TRIB .;6;A
+;;;;;;;
+;;;;;Validaá∆o:;;
+;;;;;;;
+;;;;;O c¢digo deve estar cadastrado na taces117-Tabela de C¢digo de Situaá∆o Tribut†ria x Classificaá∆o Tribut†ria (do IBS e da CBS) -Reforma Tribut†ria e vinculado ao CST indicado no campo anterior.;;
+SAFX3007;;39;Base de c†lculo do IBS e CBS;BC_IBS_CBS;Informar a base de c†lculo do IBS e CBS.;015V002;N
+SAFX3007;;40;Valor monet†rio -Documento Referenciado;VLR_MON_DOCREF_N_INC_IBS_CBS;Valor monet†rio (total ou parcial, conforme;015V002;N
+;;;;;documento informado) utilizado para n∆o inclus∆o na;;
+;;;;;base de c†lculo do ISS e do IBS e da CBS da NFS-e;;
+;;;;;que est† sendo emitida (R$).;;
+SAFX3007;;41;Al°quota do IBS de competància das UF;ALIQ_IBS_UF;Informar a al°quota do IBS de competància das UF. Al°quota vigente do IBS da UF;003V004;N
+SAFX3007;;42;Valor do IBS de competància da UF;VLR_IBS_UF;Informar o valor do IBS de competància da UF.;015V002;N
+SAFX3007;;43;Percentual do diferimento do IBS de competància da UF;PERC_DIF_IBS_UF;Informar o percentual do diferimento do IBS da competància da UF.;003V004;N
+SAFX3007;;44;Valor do Diferimento do IBS de competància da UF;VLR_DIF_IBS_UF;Informar o valor do Diferimento do IBS da competància da UF.;015V002;N
+SAFX3007;;45;Valor do tributo devolvido do IBS de competància da UF;VLR_TRIB_DEV_IBS_UF;Informar o valor do tributo devolvido (desconto na pr¢pria Nota Fiscal / Fatura), do IBS da competància da UF.;015V002;N
+SAFX3007;;46;Percentual da reduá∆o de al°quota do IBS de competància da UF;PERC_RED_ALIQ_IBS_UF;Informar o percentual da reduá∆o de al°quota do IBS da competància da UF.;003V004;N
+SAFX3007;;47;Aliquota Efetiva do IBS de competància das UF que ser† aplicada a Base de C†lculo;ALIQ_EFET_IBS_UF;Informar a al°quota efetiva do IBS de competància das UF que ser† aplicada a Base de C†lculo. Al°quota efetiva, ap¢s aplicaá∆o da reduá∆o de al°quota.;003V004;N
+SAFX3007;;48;Al°quota do IBS de competància dos Munic°pios;ALIQ_IBS_MUN;Informar a al°quota do IBS de competància dos Munic°pios. Al°quota vigente do IBS do Munic°pio;003V004;N
+SAFX3007;;49;Valor do IBS de competància do Munic°pio;VLR_IBS_MUN;Informar o valor do IBS de competància do Munic°pio.;015V002;N
+SAFX3007;;50;Percentual do diferimento do IBS de competància do Munic°pio;PERC_DIF_IBS_MUN;Informar o percentual do diferimento do IBS da competància do Munic°pio.;003V004;N
+SAFX3007;;51;Valor do Diferimento do IBS de competància do Munic°pio;VLR_DIF_IBS_MUN;Informar o valor do Diferimento do IBS da competància do Munic°pio.;015V002;N
+SAFX3007;;52;Valor da operaá∆o do IBS de competància do Munic°pio;VLR_BRUTO_IBS_MUN;Informar o valor da CBS Bruto na operaá∆o do IBS da competància do Munic°pio.;015V002;N
+SAFX3007;;53;Valor do tributo devolvido do IBS de competància do Munic°pio;VLR_TRIB_DEV_IBS_MUN;Informar o valor do tributo devolvido (?cashback? de desconto na Fatura) do IBS da competància do Munic°pio.;015V002;N
+SAFX3007;;54;Percentual da reduá∆o de al°quota do IBS de competància do Munic°pio;PERC_RED_ALIQ_IBS_MUN;Informar o percentual da reduá∆o de al°quota do IBS da competància do Munic°pio.;003V004;N
+SAFX3007;;55;Aliquota Efetiva do IBS de competància dos Munic°pios que ser† aplicada a Base de C†lculo;ALIQ_EFET_IBS_MUN;Informar a al°quota efetiva do IBS de competància dos Munic°pios que ser† aplicada a Base de C†lculo. Al°quota efetiva, ap¢s aplicaá∆o da reduá∆o de al°quota.;003V004;N
+SAFX3007;;56;Al°quota da CBS;ALIQ_CBS;Informar a al°quota da CBS. Al°quota vigente da CBS;003V004;N
+SAFX3007;;57;Valor da CBS;VLR_CBS;Informar o valor da CBS.;015V002;N
+SAFX3007;;58;Percentual do diferimento da CBS;PERC_DIF_CBS;Informar o percentual do diferimento da CBS.;003V004;N
+SAFX3007;;59;Valor do Diferimento da CBS;VLR_DIF_CBS;Informar o valor do Diferimento da CBS..;015V002;N
+SAFX3007;;60;Valor da CBS Bruto na operaá∆o da CBS;VLR_BRUTO_CBS;Informar o valor da CBS Bruto na operaá∆o da CBS.;015V002;N
+SAFX3007;;61;Valor do tributo devolvido da CBS;VLR_TRIB_DEV_CBS;Informar o valor do tributo devolvido (?cashback? de desconto na Fatura) da CBS..;015V002;N
+SAFX3007;;62;Percentual da reduá∆o de al°quota da CBS;PERC_RED_ALIQ_CBS;Informar o percentual da reduá∆o de al°quota da CBS..;003V004;N
+SAFX3007;;63;Al°quota Efetiva da CBS que ser† aplicada a Base de C†lculo;ALIQ_EFET_CBS;Informar a al°quota efetiva da CBS que ser† aplicada a Base de C†lculo. Al°quota efetiva, ap¢s aplicaá∆o da reduá∆o de al°quota.;003V004;N
+SAFX3007;;64;C¢digo de Situaá∆o Tribut†ria do IBS e CBS - tributaá∆o regular;CST_TRIB_REG_IBS_CBS;Informar o c¢digo de Situaá∆o Tribut†ria do IBS e CBS, informado como seria caso n∆o cumprida a condiá∆o resolut¢ria/suspensiva. Utilizar tabela C‡DIGO DE CLASSIFICAÄ«O TRIBUTµRIA DO IBS E DA CBS. - tributaá∆o regular;3;A
+;;;;;;;
+;;;;;Validaá∆o:;;
+;;;;;O c¢digo deve estar previamente cadastrado na TACES115- Tabela de C¢digo de Situaá∆o Tribut†ria do IBS e da CBS - Reforma Tribut†ria;;
+SAFX3007;;65;C¢digo de Classificaá∆o Tribut†ria do IBS e CBS - tributaá∆o regular;CCLASS_TRIB_REG_IBS_CBS;Informar o c¢digo de Classificaá∆o Tribut†ria do IBS e CBS, informado como seria caso n∆o cumprida a condiá∆o resolut¢ria/suspensiva.;6;A
+;;;;;Utilizar o c¢digo cClassTrib da tabela Utilizar o c¢digo cClassTrib da tabela CAD_CST_IBS_CBS_x_CCLASS_TRIB .;;
+;;;;;;;
+;;;;;Validaá∆o:;;
+;;;;;;;
+;;;;;O c¢digo deve estar cadastrado na taces117-Tabela de C¢digo de Situaá∆o Tribut†ria x Classificaá∆o Tribut†ria (do IBS e da CBS) -Reforma Tribut†ria e vinculado ao CST indicado no campo anterior.;;
+SAFX3007;;66;Valor da al°quota do IBS da UF - tributaá∆o regular;ALIQ_IBS_TRIB_REG_UF;Informar o valor da al°quota do IBS da UF. - tributaá∆o regular;003V004;N
+SAFX3007;;67;Valor do Tributo do IBS da UF - tributaá∆o regular;VLR_TRIB_REG_TRIB_IBS_UF;Informar o valor do Tributo do IBS da UF.- tributaá∆o regular;015V002;N
+SAFX3007;;68;Valor da al°quota do IBS do Munic°pio - tributaá∆o regular;ALIQ_TRIB_REG_IBS_MUN;Informar o valor da al°quota do IBS do Munic°pio. - tributaá∆o regular;003V004;N
+SAFX3007;;69;Valor do Tributo do IBS do Munic°pio - tributaá∆o regular;VLR_TRIB_REG_TRIB_IBS_MUN;Informar o valor do Tributo do IBS do Munic°pio. - tributaá∆o regular;015V002;N
+SAFX3007;;70;Valor da al°quota da CBS - tributaá∆o regular;ALIQ_TRIB_REG_CBS;Informar o valor da al°quota da CBS. - tributaá∆o regular;003V004;N
+SAFX3007;;71;Valor do Tributo da CBS - tributaá∆o regular;VLR_TRIB_REG_TRIB_CBS;Informar o valor do Tributo da CBS.- tributaá∆o regular;015V002;N
+SAFX3007;;72;C¢digo de Classificaá∆o do CrÇdito Presumido do IBS;CCLASS_CRED_PRES_IBS;Informar o c¢digo de Classificaá∆o do CrÇdito Presumido do IBS. Utilizar tabela cCredPres;3;A
+;;;;;;;
+SAFX3007;;73;Percentual do CrÇdito Presumido do IBS;PERC_CRED_PRES_IBS;Informar o percentual do CrÇdito Presumido do IBS.;003V004;N
+SAFX3007;;74;Al°quota do CrÇdito Presumido do IBS;ALIQ_CRED_PRES_IBS;Al°quota do crÇdito presumido para o IBS;003V004;N
+SAFX3007;;75;Valor do CrÇdito Presumido do IBS;VLR_CRED_PRES_IBS;Informar o valor do CrÇdito Presumido do IBS.;015V002;N
+SAFX3007;;76;Valor do CrÇdito Presumido em condiá∆o suspensiva do IBS.;VLR_CRED_PRES_C_SUS_IBS;Informar o valor do CrÇdito Presumido em condiá∆o suspensiva. Valor do CrÇdito Presumido Condiá∆o Suspensiva do IBS. Preencher apenas para cClassCredPres com indicaá∆o de Condiá∆o Suspensiva.;015V002;N
+SAFX3007;;77;C¢digo de Classificaá∆o do CrÇdito Presumido da CBS;CCLASS_CRED_PRES_CBS;Informar o c¢digo de Classificaá∆o do CrÇdito Presumido da CBS. Utilizar tabela cCredPres;3;A
+SAFX3007;;78;Percentual do CrÇdito Presumido da CBS;PERC_CRED_PRES_CBS;Informar o percentual do CrÇdito Presumido da CBS.;003V004;N
+SAFX3007;;79;Al°quota do CrÇdito Presumido da CBS;ALIQ_CRED_PRES_CBS;Al°quota do crÇdito presumido para a CBS;003V004;N
+SAFX3007;;80;Valor do CrÇdito Presumido da CBS;VLR_CRED_PRES_CBS;Informar o valor do CrÇdito Presumido da CBS.;015V002;N
+SAFX3007;;81;Valor do CrÇdito Presumido em condiá∆o suspensiva da CBS.;VLR_CRED_PRES_C_SUS_CBS;Informar o valor do CrÇdito Presumido em condiá∆o suspensiva da CBS. Valor do CrÇdito Presumido Condiá∆o Suspensiva. Preencher apenas para cClassCredPres com indicaá∆o de Condiá∆o Suspensiva.;015V002;N
+SAFX3007;;82;Quantidade tributada na monofasia;QTD_TRIB_MONO_IBS_CBS;Informar a quantidade tributada na monofasia. Informar a BC quantidade conforme unidade de medida estabelecida na legislaá∆o para o produto.;011V004;N
+SAFX3007;;83;Al°quota ad rem do IBS;ALIQ_AD_REM_IBS;Informar a al°quota ad rem do IBS.;003V004;N
+SAFX3007;;84;Al°qutoa ad rem da CBS;ALIQ_AD_REM_CBS;Informar a al°quota ad rem da CBS.;003V004;N
+SAFX3007;;85;Valor do IBS monof†sico;VLR_MONO_IBS;Informar o valor do IBS monof†sico. O valor do imposto Ç obtido pela multiplicaá∆o da al°quota ad rem pela quantidade do produto conforme unidade de medida estabelecida na legislaá∆o.;015V002;N
+SAFX3007;;86;Valor da CBS monof†sica;VLR_MONO_CBS;Informar o valor da CBS monof†sica. O valor do imposto Ç obtido pela multiplicaá∆o da al°quota ad rem pela quantidade do produto conforme unidade de medida estabelecida na legislaá∆o.;015V002;N
+SAFX3007;;87;Quantidade tributada sujeita Ö retená∆o na monofasia do IBS e da CBS;QTD_TRIB_RET_MONO_IBS_CBS;Informar a quantidade tributada sujeita Ö retená∆o na monofasia. Informar a BC do IBS e da CBS sujeita a retená∆o em quantidade conforme unidade de medida estabelecida na legislaá∆o para o produto.;011V004;N
+SAFX3007;;88;Al°quota ad rem do IBS sujeito a retená∆o;ALIQ_AD_REM_RET_IBS;Informar a al°quota ad rem do imposto sujeito a retená∆o.;003V004;N
+SAFX3007;;89;Valor do IBS monof†sico sujeito a retená∆o ;VLR_MONO_RET_IBS;Informar o valor do IBS monof†sico sujeito a retená∆o. Valor do IBS com retená∆o, a ser somado ao valor de IBS a ser recolhido.;015V002;N
+SAFX3007;;90;Al°quota ad rem da CBS sujeito a retená∆o;ALIQ_AD_REM_RET_CBS;Informar a al°quota ad rem da CBS sujeito a retená∆o.;003V004;N
+SAFX3007;;91;Valor da CBS monof†sico sujeito a retená∆o ;VLR_MONO_RET_CBS;Informar o valor da CBS monof†sico sujeito a retená∆o. Valor da CBS com retená∆o, a ser somado ao valor de CBS a ser recolhido.;015V002;N
+SAFX3007;;92;Quantidade tributada retida anteriormente do IBS e da CBS;QTD_TRIB_RET_ANT_IBS_CBS;Informar a quantidade tributada retida anteriormente. Informar a BC do IBS e da CBS em quantidade conforme unidade de medida estabelecida na legislaá∆o.;011V004;N
+SAFX3007;;93;Al°quota ad rem do IBS retido anteriormente;ALIQ_AD_REM_RET_ANT_IBS;Informar a al°quota ad rem do IBS retido anteriormente. Al°quota ad rem do IBS, estabelecida na legislaá∆o para o produto.;003V004;N
+SAFX3007;;94;Valor do IBS retido anteriormente;VLR_RET_ANT_IBS;Informar o valor do IBS retido anteriormente. O valor do IBS Ç obtido pela multiplicaá∆o da al°quota ad rem pela quantidade do produto conforme unidade de medida estabelecida na legislaá∆o.;015V002;N
+SAFX3007;;95;Al°quota ad rem da CBS retida anteriormente;ALIQ_AD_REM_RET_ANT_CBS;Informar a al°quota ad rem da CBS retida anteriormente. Al°quota ad rem da CBS, estabelecida na legislaá∆o para o produto.;003V004;N
+SAFX3007;;96;Valor da CBS retida anteriormente;VLR_RET_ANT_CBS;Informar o valor da CBS retida anteriormente. O valor da CBS Ç obtido pela multiplicaá∆o da al°quota ad rem pela quantidade do produto conforme unidade de medida estabelecida na legislaá∆o.;015V002;N
+SAFX3007;;97;Percentual do diferimento do imposto monof†sico do IBS;PERC_DIF_MONO_IBS;Informar o percentual do diferimento do imposto monof†sico do IBS. A ser aplicado em vIBSMono.;003V004;N
+SAFX3007;;98;Valor do IBS mono diferido.;VLR_MONO_DIF_IBS;Informar o valor do IBS mono diferido. A ser deduzido do valor do IBS.;015V002;N
+SAFX3007;;99;Percentual do diferimento do imposto monof†sico da CBS;PERC_DIF_MONO_CBS;Informar o percentual do diferimento do imposto monof†sico. A ser aplicado em vCBSMono.;003V004;N
+SAFX3007;;100;Valor da CBS Mono diferido;VLR_MONO_DIF_CBS;Informar o valor da CBS Mono diferido. A ser deduzido do valor da CBS.;015V002;N
+SAFX3007;;101;Al°quota do IBS de competància do Estado - Compras governamentais;ALIQ_IBS_UF_COMPRA_GOVERN;Al°quota do IBS de competància do Estado em compras governamentais;003V004;N
+SAFX3007;;102;Valor do Tributo do IBS da UF calculado - Compras governamentais;VLR_IBS_UF_COMPRA_GOVERN;Valor do Tributo do IBS da UF calculado em compras governamentais;015V002;N
+SAFX3007;;103;Al°quota do IBS de competància do Munic°pio - Compras governamentais;ALIQ_IBS_MUN_COMPRA_GOVERN;Al°quota do IBS de competància do Munic°pio em compras governamentais;003V004;N
+SAFX3007;;104;Valor do Tributo do IBS do Munic°pio calculado - Compras governamentais;VLR_IBS_MUN_COMPRA_GOVERN;Valor do Tributo do IBS do Munic°pio calculado em compras governamentais;015V002;N
+SAFX3007;;105;Al°quota da CBS - Compras governamentais;ALIQ_CBS_COMPRA_GOVERN;Al°quota da CBS em compras governamentais;003V004;N
+SAFX3007;;106;Valor do Tributo da CBS calculado - Compras governamentais;VLR_CBS_COMPRA_GOVERN;Valor do Tributo da CBS calculado em compras governamentais;015V002;N
+SAFX3007;;107;Chave de acesso do DF-e referenciado;CHAVE_DFE_REF;Informar a chave de acesso do DF-e referenciado.;44;N
+SAFX3007;;108;Total do imposto seletivo;VLR_TOT_IS;Informar o total do imposto seletivo.;015V002;N
+SAFX3007;;109;Valor total da BC do IBS e da CBS;VLR_TOT_BC_IBS_CBS;Informar o valor total da BC do IBS e da CBS.;015V002;N
+SAFX3007;;110;Valor total do diferimento do IBS de competància da UF;VLR_TOT_DIF_IBS_UF;Informar o valor total do diferimento do IBS de competància da UF.;015V002;N
+SAFX3007;;111;Valor total de devoluá∆o de tributos do IBS de competància da UF;VLR_TOT_DEV_TRIB_IBS_UF;Informar o valor total de devoluá∆o de tributos do IBS de competància da UF.;015V002;N
+SAFX3007;;112;Valor total do IBS de competància da UF;VLR_TOT_IBS_UF;Informar o valor total do IBS da UF.;015V002;N
+SAFX3007;;113;Valor total do diferimento do IBS do Munic°pio ;VLR_TOT_DIF_IBS_MUN;Informar o valor total do diferimento do IBS do Munic°pio.;015V002;N
+SAFX3007;;114;Valor total de devoluá∆o de tributos do IBS do Munic°pio ;VLR_TOT_DEV_TRIB_IBS_MUN;Informar o valor total de devoluá∆o de tributos do IBS do Munic°pio.;015V002;N
+SAFX3007;;115;Valor total do IBS do Munic°pio ;VLR_TOT_IBS_MUN;Informar o valor total do IBS do Munic°pio.;015V002;N
+SAFX3007;;116;Valor total do IBS;VLR_TOT_IBS;Informar o valor total do IBS.;015V002;N
+SAFX3007;;117;Valor total do crÇdito presumido do IBS;VLR_TOT_CRED_PRES_IBS;Informar o valor total do crÇdito presumido do IBS.;015V002;N
+SAFX3007;;118;Valor total do crÇdito presumido em condiá∆o suspensiva do IBS;VLR_TOT_CRED_PRES_C_SUS_IBS;Informar o valor total do crÇdito presumido em condiá∆o suspensiva do IBS.;015V002;N
+SAFX3007;;119;Valor total do crÇdito presumido da CBS;VLR_TOT_CRED_PRES_CBS;Informar o valor total do crÇdito presumido da CBS.;015V002;N
+SAFX3007;;120;Valor total do crÇdito presumido em condiá∆o suspensiva da CBS;VLR_TOT_CRED_PRES_C_SUS_CBS;Informar o valor total do crÇdito presumido em condiá∆o suspensiva da CBS.;015V002;N
+SAFX3007;;121;Valor total do diferimento da CBS;VLR_TOT_DIF_CBS;Informar o valor total do diferimento da CBS.;015V002;N
+SAFX3007;;122;Valor total de devoluá∆o de tributos da CBS;VLR_TOT_DEV_TRIB_CBS;Informar o valor total de devoluá∆o de tributos da CBS.;015V002;N
+SAFX3007;;123;Valor total da CBS;VLR_TOT_CBS;Informar o valor total da CBS.;015V002;N
+SAFX3007;;124;Total do IBS monof†sico;TOT_MONO_IBS;Informar o total do IBS monof†sico.;015V002;N
+SAFX3007;;125;Total da CBS monof†sica;TOT_MONO_CBS;Informar o total da CBS monof†sica.;015V002;N
+SAFX3007;;126;Total do IBS monof†sico sujeito a retená∆o;TOT_MONO_RET_IBS;Informar o total do IBS monof†sico sujeito a retená∆o.;015V002;N
+SAFX3007;;127;Total da CBS monof†sica sujeita a retená∆o;TOT_MONO_RET_CBS;Informar o total da CBS monof†sica sujeita a retená∆o.;015V002;N
+SAFX3007;;128;Total do IBS monof†sico retido anteriormente;TOT_MONO_RET_ANT_IBS;Informar o total do IBS monof†sico retido anteriormente.;015V002;N
+SAFX3007;;129;Total da CBS monof†sica retido anteriormente;TOT_MONO_RET_ANT_CBS;Informar o total da CBS monof†sica.;015V002;N
+SAFX3007;;130;Valor total da nota com IBS / CBS / IS ;VLR_TOT_NF_IBS_CBS_IS;Informar o valor total da Nota com IBS / CBS / IS.;015V002;N
+SAFX3008;(*);1;C¢digo da Empresa;COD_EMPRESA;Campo destinado ao c¢digo da Empresa.;3;A
+SAFX3008;(*);2;C¢digo do Estabelecimento;COD_ESTAB;Campo destinado ao c¢digo do Estabelecimento.;6;A
+SAFX3008;(*);3;Data da Escrita Fiscal;DATA_FISCAL;Informar Ö data fiscal contida na SAFX07, que est† definida da seguinte maneira:               ;8;N
+;;;;;"-Notas de entrada = Data de sa°da/recebimento (campo 20 da SAFX07);                                                                          ";;
+;;;;;-Notas de sa°da = Data da emiss∆o do documento.         ;;
+;;;;;"Nos casos onde houver parametrizaá∆o em ""M¢dulo: B†sicos > ParÉmetros, Menu: Preliminares > Parametrizaá∆o para Data Fiscal"", ent∆o considerar a DATA FISCAL como sendo a Data de sa°da/Recebimento da mercadoria (campo 20 da SAFX07) para documentos de mercadoria (COD_CLASS_DOC_FIS ""1"", ""3"" e ""7"").";;
+SAFX3008;(*);4;Movimento Entrada/Sa°da;MOVTO_E_S;Informar o Movimento Entrada/Sa°da, de acordo com:;1;A
+;;;;;"1 - Documento de Entrada, Documento de Terceiros;";;
+;;;;;"2 - Documento de Entrada emitida pelo Estabelecimento, acolhendo Notas de Produtores Agropecu†rios;";;
+;;;;;"3 - Documento de Entrada emitida pelo Estabelecimento, por retorno de mercadorias n∆o entregues ao destinat†rio;                                                                                                                                       ";;
+;;;;;"4 - Documento de Entrada emitida pelo Estabelecimento, outros motivos legais;";;
+;;;;;"5 - Documento de Entrada emitida pelo Estabelecimento, globalizando Conhecimento de Frete ou Material Uso/Consumo;";;
+;;;;;9 - Documento de Sa°da.;;
+SAFX3008;(*);5;Normal ou Devoluá∆o;NORM_DEV;Informar o motivo da Entrada/Sa°da, de acordo com:;1;A
+;;;;;"1 - Normal;";;
+;;;;;2 - Devoluá∆o (Quando se tratar de Devoluá∆o de Mercadorias- Produtos, Insumos, Materiais Uso/Consumo, Ativo, etc., previstos em legislaá∆o).;;
+SAFX3008;(*);6;Tipo do Documento;COD_DOCTO;Informar o Tipo de Documento de acordo com a Tabela de Tipo de Documentos  (SAFX2005) -  (Duplicata,  Fatura,  Nota  Fiscal  Fatura,  Recibo  e  etc. ... ).;5;A
+;;;;;Quando se trata de Documentos Fiscais Modelos 2B, 2C ou 2D informar ?MRC?.;;
+;;;;;O MasterSAF definiu um Tipo de Documento ?CIAP? para atender a escrituraá∆o dos CrÇditos de 1/48 avos para o Estado de MG, que exige que estes crÇditos sejam listados no Livro Registro de Entradas.;;
+;;;;;De acordo com as alteraá‰es nas Legislaá‰es de ECF, Ç necess†rio que o C¢digo a ser utilizado para a Escrituraá∆o do Resumo Di†rio de ECF no Livro Registro de Sa°das seja informado ?CF?, a Partir do Convànio ICMS No 50/00 (15/09/00).;;
+;;;;;Para os Resumos Di†rios ou por Ciclo de Faturamento referentes a Telecomunicaá‰es, Energia ElÇtrica e Contas de Fornecimento de G†s Canalizado, o cliente poder† criar uma Codificaá∆o que deve ser registrada na ?Tabela de Tipos de Documentos Fiscais?.;;
+;;;;;ê importante salientar que este dado n∆o mais Ç requerido para a IN SRF 86/01, mas Ç obrigat¢rio para a Escrituraá∆o dos Livros Fiscais do Convànio ICMS 57/95 e suas alteraá‰es.;;
+SAFX3008;(*);7;Indicador da Pessoa F°sica/Jur°dica;IND_FIS_JUR;Informar o Indicador de Pessoa F°sica/Jur°dica relacionada, conforme segue:;001;A
+;;;;;"1 - Fornecedor;";;
+;;;;;"2 - Cliente;";;
+;;;;;"3 - Estabelecimento;";;
+;;;;;"4 - Transportadora;";;
+;;;;;5 - Cliente/Fornecedor/Transportadora.;;
+;;;;;Para a IN SRF 86/01 a Identificaá∆o se Ç fornecedor, cliente, transportadora n∆o tem significado, apenas deve ser informado o cadastro e as respectivas alteraá‰es referentes ao per°odo de abrangància de dados solicitados na Intimaá∆o.;;
+;;;;;Esta discriminaá∆o foi introduzida pelo MasterSAF para atender as necessidades de estrutura de dados de nossos clientes e que n∆o interferem nos dados a serem fornecidos ao Fisco. Esta definiá∆o Ç a mesma j† definida na Capa do Documento Fiscal.;;
+;;;;;Obs.: Para o Convànio 51/00, este campo deve ser preenchido da seguinte forma:;;
+;;;;;"- Faturamento Direto para Leasing - Informar o Destinat†rio da Nota Fiscal de Leasing, no caso a Financeira do Ve°culo;";;
+;;;;;- Faturamento Direto - Informar o Dealer de Entrega do Ve°culo (Concession†ria).;;
+SAFX3008;(*);8;C¢digo do Destinat†rio/Emitente;COD_FIS_JUR;Informar o C¢digo do Estabelecimento.;14;A
+;;;;;Esta definiá∆o Ç a mesma j† definida na Capa do Documento Fiscal. Deve estar registrado na Tabela de Pessoa F°sica/Jur°dica (SAFX04).;;
+;;;;;Quando se tratar de Outros Documentos Fiscais, tais como Resumo de ECF, Resumo Di†rio ou por Ciclo de Faturamento de Telecomunicaá‰es, Energia ElÇtrica e G†s Canalizado.;;
+SAFX3008;(*);9;N£mero do Documento Fiscal;NUM_DOCFIS;Informar o N£mero do Documento Fiscal.;12;A
+;;;;;Quando se tratar de Tipo de Documento Fiscal Modelo 2B, 2C ou 2D informar o N£mero do Mapa de Resumo. Da mesma forma, quando se tratar de Resumos Di†rios referentes a Escrituraá∆o de Documentos Fiscais de Telecomunicaá‰es, Energia ElÇtrica ou G†s Canalizado, pode-se informar o N£mero do Resumo, ou um N£mero Sequencial para o Campo ? N£mero do Documento.;;
+;;;;;Esta definiá∆o Ç a mesma j† definida na Capa do Documento Fiscal. O N£mero do Documento Fiscal deve ter tamanho de 6 (seis) d°gitos, que podem ser alinhados a esquerda ou a direita, porÇm com os 6 (seis) d°gitos completos.;;
+;;;;;Para o Setor de Telecomunicaá‰es j† est∆o previstos N£meros com 9 (nove) D°gitos, que tambÇm devem ser alinhados a esquerda ou a direita, uma vez que o MasterSAF define este campo com 12 (doze) d°gitos.;;
+;;;;;As instruá‰es do Convànio ICMS No 57/95 determina que n£meros de Documentos Fiscais com N£meros acima de 6 (seis) d°gitos, sejam truncados nos d°gitos mais significativos.;;
+SAFX3008;;10;SÇrie do Documento Fiscal;SERIE_DOCFIS;Informar a SÇrie do Documento Fiscal.;3;A
+;;;;;A ausància deste dado deve ser representada com espaáos ou nulo.;;
+;;;;;Quando se trata de Documentos Fiscais Modelos 2B, 2C ou 2D informar ?CMR?.;;
+;;;;;Com as alteraá‰es introduzidas na Legislaá∆o os Campos de SÇries para ECF devem conter a informaá∆o ?ECF?, a Partir do Convànio ICMS No 50/00 (15/09/00).;;
+;;;;;Quando se Tratar da Escrituraá∆o dos Mapas Resumos de Telecomunicaá‰es, Energia ElÇtrica e G†s Canalizado os campos devem vir Nulos, a n∆o ser que haja uma AIDF que contemple este resumo como Uma Obrigaá∆o Acess¢ria, tal como os Resumos Di†rios de ECF.;;
+;;;;;Obs.: Os campos de N£meros 01 a 11 tem a mesma definiá∆o e devem ser os Mesmos quando se referirem ao mesmo documento Fiscal para a Capa e para os Itens do Documento Fiscal.;;
+SAFX3008;;11;SubsÇrie do Documento Fiscal;SUB_SERIE_DOCFIS;Informar a SubsÇrie do Documento Fiscal.;2;A
+;;;;;A ausància deste dado deve ser representada com espaáos ou nulo.;;
+;;;;;Quando se trata de Documentos Fiscais Modelos 2B, 2C ou 2D informar ?CMR?.;;
+;;;;;Com as alteraá‰es introduzidas na Legislaá∆o os Campos de SÇries para ECF devem conter a informaá∆o ?ECF?, a Partir do Convànio ICMS No 50/00 (15/09/00).;;
+;;;;;Quando se Tratar da Escrituraá∆o dos Mapas Resumos de Telecomunicaá‰es, Energia ElÇtrica e G†s Canalizado os campos devem vir Nulos, a n∆o ser que haja uma AIDF que contemple este resumo como Uma Obrigaá∆o Acess¢ria, tal como os Resumos Di†rios de ECF.;;
+;;;;;Obs.: Os campos de N£meros 01 a 11 tem a mesma definiá∆o e devem ser os Mesmos quando se referirem ao mesmo documento Fiscal para a Capa e para os Itens do Documento Fiscal.;;
+SAFX3008;(*);12;Bem Patrimonial ;IND_BEM_PATR;Informar o Bem Patrimonial de acordo com:;1;A
+;;;;;"S  - Indica associaá∆o do item do Documento Fiscal Ö Tabela de Cadastro de Bens (SAFX13);";;
+;;;;;N - Indica associaá∆o do item do Documento Fiscal Ö Tabela de Produtos (SAFX2013).;;
+;;;;;O MasterSAF implementou este dado para permitir que seus Clientes j† registrassem os C¢digos das Plaquetas ?C¢digos dos Bens do Ativo? j† no Registro de Aquisiá∆o dos Bens do Ativo e nas Alienaá‰es.;;
+;;;;;PorÇm, a pr†tica e as Estruturas de dados de nossos Clientes nos mostrou que n∆o Ç a soluá∆o. Estes Campos, hoje, n∆o s∆o utilizados, e assim, deve ser observado que ao se informar ?N? neste campo n∆o devem ser preenchidos os ?Campos 15 e 16?.;;
+;;;;;PorÇm, se algum cliente MasterSAF, dispuser desta informaá∆o no Sistema Transacional tanto nas operaá‰es de Aquisiá‰es de Bens do Ativo e nas Alienaá‰es desses Bens poder† informar nestes campos, o que permitir† uma otimizaá∆o dos controles dos CrÇditos de 1/48 avos do CIAP.;;
+;;;;;Para solucionar o Controle dos CrÇditos do CIAP, o cliente poder† utilizar um C¢digo de Produto/Mercadoria (Classificado como 8-MiscelÉneas Campo ?13) e informar na descriá∆o complementar do Produto a descriá∆o do Bem do Ativo, ou cadastrar para cada bem do Ativo um C¢digo de Produto/Mercadoria.;;
+;;;;;Obs.: O preenchimento dos campos 13 e 14 excluem o preenchimento dos campos 15 e 16, e vice-versa.;;
+SAFX3008;(*);13;Indicador do Produto;IND_PRODUTO;Informar o Indicador do Produto, sendo:;1;A
+;;;;;"1 - Produto Acabado;";;
+;;;;;"2 - Insumos;";;
+;;;;;"3 - Embalagem;";;
+;;;;;"4 - Consumo;";;
+;;;;;"5 - Outros;";;
+;;;;;"6 - Em Elaboraá∆o;";;
+;;;;;"7 - Intermedi†rio;";;
+;;;;;8 - MiscelÉneas.;;
+;;;;;Esta Discriminaá∆o para Identificar a Mercadoria se Ç Produto Acabado, Insumo, Produto em Elaboraá∆o, n∆o Ç mais solicitada pela IN SRF 86/01, porÇm Ç obrigat¢ria para outras obrigaá‰es da RIPI, tal como o Invent†rio, por isso, deve continuar a atender a SRF.;;
+;;;;;Obs.: O preenchimento dos campos 13 e 14 exclui o preenchimento dos campos 15 e 16, e vice-versa.;;
+SAFX3008;(*);14;Produto;COD_PRODUTO;Informar o C¢digo do Produto/Mercadoria, de acordo com  as solicitaá‰es da dos Convànios ICMS, RIPI e IN SRF, devidamente registradas na Tabela de Produto (SAFX2013).;60;A
+;;;;;Esta codificaá∆o de mercadorias/produtos deve representar os c¢digos dos registrados nos sistemas corporativos e nos sistemas de faturamento (Billing).;;
+;;;;;Assim, para simples ilustraá∆o podemos citar que para empresas industriais e comerciais, devem ser informados os c¢digos internos, para telecomunicaá‰es, os serviáos que especificam os tipos de ligaá‰es, etc. Para o registro do ?Resumo Di†rio? e Outros Resumos referentes a outros Modelos de Documentos Fiscais, n∆o existe a exigància de C¢digos espec°ficos, bem como para registrar aquisiá‰es de Bens do Ativo e/ou as Alienaá‰es.;;
+;;;;;Por isso, para cada Tipo de Modelo de Documento Fiscal, deve ser definido os critÇrios  e os c¢digos a serem utilizados e analisar se as Legislaá‰es requerem ou n∆o C¢digos para o Atendimento a Escrituraá∆o, Meios MagnÇticos e Obrigaá‰es Acess¢rias.;;
+;;;;;Obs.: O preenchimento dos campos 13 e 14 exclui o preenchimento dos campos 15 e 16, e vice-versa.;;
+SAFX3008;(*);15;C¢digo do Bem;COD_BEM;Informar o C¢digo do Bem de acordo com a Tabela de Cadastro de Bens (SAFX13).;60;A
+;;;;;Caso o cliente venha a Utilizar o C¢digo do bem do Ativo para Identificar a Aquisiá∆o, Transferància, Alienaá∆o ou outro tipo de operaá∆o, deve observar que este C¢digo j† deve ter sido registrado na Tabela de Bens do Ativo ? SAFX13. Com isso, o cliente j† ter† outras vantagens no M¢dulo de Controle de CrÇditos de 1/48 de ICMS.;;
+;;;;;Se o cliente utilizar este C¢digo de bem do Ativo, que pode ser o C¢digo da Plaqueta ou Outro C¢digo, ent∆o n∆o dever† utilizar os ?Campos 13 e 14?.;;
+;;;;;A Referància a C¢digo do Incorporador tem a funá∆o de definir os Bens que est∆o relacionados ao Bem Principal.;;
+;;;;;Obs.: O preenchimento dos campos 13 e 14 exclui o preenchimento dos campos 15 e 16, e vice-versa.;;
+;;;;;Observaá∆o sobre o CIAP x SPED Fiscal ? Bloco G:;;
+;;;;;Os clientes que carregam os dados do CIAP a partir da geraá∆o autom†tica que là as notas fiscais, devem observar que Ç uma grande vantagem o preenchimento desta informaá∆o no item da nota, pois desta forma ao gerar o CIAP a informaá∆o do c¢digo do Bem j† estar† tambÇm preenchida. Lembrando que trata-se de informaá∆o obrigat¢ria no Bloco G do SPED Fiscal.;;
+SAFX3008;(*);16;C¢digo do Incorporador;COD_INC_BEM;Informar o C¢digo do Incorporador de acordo com a Tabela de Cadastro de Bens (SAFX13).;6;A
+;;;;;Caso o cliente venha a Utilizar o C¢digo do bem do Ativo para Identificar a Aquisiá∆o, Transferància, Alienaá∆o ou outro tipo de operaá∆o, deve observar que este C¢digo j† deve ter sido registrado na Tabela de Bens do Ativo ? SAFX13. Com isso, o cliente j† ter† outras vantagens no M¢dulo de Controle de CrÇditos de 1/48 de ICMS.;;
+;;;;;Se o cliente utilizar este C¢digo de bem do Ativo, que pode ser o C¢digo da Plaqueta ou Outro C¢digo, ent∆o n∆o dever† utilizar os ?Campos 13 e 14?.;;
+;;;;;A Referància a C¢digo do Incorporador tem a funá∆o de definir os Bens que est∆o relacionados ao Bem Principal.;;
+;;;;;Obs.: O preenchimento dos campos 13 e 14 exclui o preenchimento dos campos 15 e 16, e vice-versa.;;
+;;;;;Observaá∆o sobre o CIAP x SPED Fiscal ? Bloco G:;;
+;;;;;Os clientes que carregam os dados do CIAP a partir da geraá∆o autom†tica que là as notas fiscais, devem observar que Ç uma grande vantagem o preenchimento desta informaá∆o no item da nota, pois desta forma ao gerar o CIAP a informaá∆o do c¢digo do Bem j† estar† tambÇm preenchida. Lembrando que trata-se de informaá∆o obrigat¢ria no Bloco G do SPED Fiscal.;;
+SAFX3008;(*);17;Unidade Padr∆o;COD_UND_PADRAO;Informar a unidade utilizada para controle de estoque da mercadoria.;8;A
+SAFX3008;(*);18;Item Nota Fiscal;NUM_ITEM;Informar o n£mero do item da Nota Fiscal.;5;N
+;;;;;Apesar do campo possibilitar o tamanho de 05 posiá‰es, ou seja, notas fiscais com atÇ 99.999 itens, quanto da geraá∆o dos meios magnÇticos (Sintegra, IN86, IN89, SEF-PE, etc...) o sistema ir† considerar somente 03 posiá‰es, ou seja, notas fiscais com atÇ 999 itens. Esta consideraá∆o deve-se ao fato dos layouts destes meios magnÇticos estarem solicitando somente 03 posiá‰es.;;
+SAFX3008;;19;C¢digo de Situaá∆o Tribut†ria do Imposto Seletivo;CST_IS;Informar o c¢digo de Situaá∆o Tribut†ria do Imposto Seletivo. Utilizar tabela CST do Imposto Seletivo ;3;A
+SAFX3008;;20;C¢digo de Classificaá∆o Tribut†ria do Imposto Seletivo;CCLASS_IS;Informar o c¢digo de Classificaá∆o Tribut†ria do Imposto Seletivo. Utilizar tabela cClassTribIS;6;A
+SAFX3008;;21;Valor da Base de C†lculo do Imposto Seletivo;BC_IS;Informar o valor da Base de C†lculo do Imposto Seletivo.;015V002;N
+SAFX3008;;22;Al°quota do Imposto Seletivo ;ALIQ_IS;Informar a al°quota do Imposto Seletivo.;003V004;N
+SAFX3008;;23;Al°quota espec°fica por unidade de medida apropriada do Imposto Seletivo;ALIQ_ESP_UNID_MED_APR_IS;Informar a al°quota espec°fica por unidade de medida apropriada do Imposto Seletivo.;003V004;N
+SAFX3008;;24;Valor do Imposto Seletivo;VLR_IS;Informar o valor do Imposto Seletivo.;015V002;N
+SAFX3008;;25;Unidade de Medida Tribut†vel do Imposto Seletivo;UNID_MED_TRIBUT_IS;Informar a unidade de Medida Tribut†vel do Imposto Seletivo.;6;A
+SAFX3008;;26;Quantidade Tribut†vel do Imposto Seletivo;QTD_TRIB_IS;Informar a quantidade Tribut†vel do Imposto Seletivo.;011V004;N
+SAFX3008;;27;C¢digo de Situaá∆o Tribut†ria do IBS e CBS;CST_IBS_CBS;Informar o c¢digo de Situaá∆o Tribut†ria do IBS e CBS. Utilizar tabela CST do IBS/CBS;3;A
+;;;;;;;
+;;;;;Validaá∆o:;;
+;;;;;O c¢digo deve estar previamente cadastrado na TACES115- Tabela de C¢digo de Situaá∆o Tribut†ria do IBS e da CBS - Reforma Tribut†ria;;
+SAFX3008;;28;C¢digo de Classificaá∆o Tribut†ria do IBS e CBS;CCLASS_IBS_CBS;Informar o c¢digo de Classificaá∆o Tribut†ria do IBS e CBS. Utilizar o c¢digo cClassTrib da tabela CAD_CST_IBS_CBS_x_CCLASS_TRIB .;6;A
+;;;;;;;
+;;;;;Validaá∆o:;;
+;;;;;;;
+;;;;;O c¢digo deve estar cadastrado na taces117-Tabela de C¢digo de Situaá∆o Tribut†ria x Classificaá∆o Tribut†ria (do IBS e da CBS) -Reforma Tribut†ria e vinculado ao CST indicado no campo anterior.;;
+SAFX3008;;29;Base de c†lculo do IBS e CBS;BC_IBS_CBS;Informar a base de c†lculo do IBS e CBS.;015V002;N
+SAFX3008;;30;Valor monet†rio -Documento Referenciado;VLR_MON_DOCREF_N_INC_IBS_CBS;Valor monet†rio (total ou parcial, conforme documento informado) utilizado para n∆o inclus∆o na base de c†lculo do ISS e do IBS e da CBS da NFS-e que est† sendo emitida (R$).;015V002;N
+SAFX3008;;31;Al°quota do IBS de competància das UF;ALIQ_IBS_UF;Informar a al°quota do IBS de competància das UF. Al°quota vigente do IBS da UF;003V004;N
+SAFX3008;;32;Valor do IBS de competància da UF;VLR_IBS_UF;Informar o valor do IBS de competància da UF.;015V002;N
+SAFX3008;;33;Percentual do diferimento do IBS de competància da UF;PERC_DIF_IBS_UF;Informar o percentual do diferimento do IBS da competància da UF.;003V004;N
+SAFX3008;;34;Valor do Diferimento do IBS de competància da UF;VLR_DIF_IBS_UF;Informar o valor do Diferimento do IBS da competància da UF.;015V002;N
+SAFX3008;;35;Valor do tributo devolvido do IBS de competància da UF;VLR_TRIB_DEV_IBS_UF;Informar o valor do tributo devolvido (desconto na pr¢pria Nota Fiscal / Fatura), do IBS da competància da UF.;015V002;N
+SAFX3008;;36;Percentual da reduá∆o de al°quota do IBS de competància da UF;PERC_RED_ALIQ_IBS_UF;Informar o percentual da reduá∆o de al°quota do IBS da competància da UF.;003V004;N
+SAFX3008;;37;Aliquota Efetiva do IBS de competància das UF que ser† aplicada a Base de C†lculo;ALIQ_EFET_IBS_UF;Informar a al°quota efetiva do IBS de competància das UF que ser† aplicada a Base de C†lculo. Al°quota efetiva, ap¢s aplicaá∆o da reduá∆o de al°quota.;003V004;N
+SAFX3008;;38;Al°quota da CBS;ALIQ_CBS;Informar a al°quota da CBS. Al°quota vigente da CBS;003V004;N
+SAFX3008;;39;Valor da CBS;VLR_CBS;Informar o valor da CBS.;015V002;N
+SAFX3008;;40;Percentual do diferimento da CBS;PERC_DIF_CBS;Informar o percentual do diferimento da CBS.;003V004;N
+SAFX3008;;41;Valor do Diferimento da CBS;VLR_DIF_CBS;Informar o valor do Diferimento da CBS..;015V002;N
+SAFX3008;;42;Valor da CBS Bruto na operaá∆o da CBS;VLR_BRUTO_CBS;Informar o valor da CBS Bruto na operaá∆o da CBS.;015V002;N
+SAFX3008;;43;Valor do tributo devolvido da CBS;VLR_TRIB_DEV_CBS;Informar o valor do tributo devolvido (?cashback? de desconto na Fatura) da CBS..;015V002;N
+SAFX3008;;44;Percentual da reduá∆o de al°quota da CBS;PERC_RED_ALIQ_CBS;Informar o percentual da reduá∆o de al°quota da CBS..;003V004;N
+SAFX3008;;45;Al°quota Efetiva da CBS que ser† aplicada a Base de C†lculo;ALIQ_EFET_CBS;Informar a al°quota efetiva da CBS que ser† aplicada a Base de C†lculo. Al°quota efetiva, ap¢s aplicaá∆o da reduá∆o de al°quota.;003V004;N
+SAFX3008;;46;C¢digo de Situaá∆o Tribut†ria do IBS e CBS - tributaá∆o regular;CST_TRIB_REG_IBS_CBS;Informar o c¢digo de Situaá∆o Tribut†ria do IBS e CBS, informado como seria caso n∆o cumprida a condiá∆o resolut¢ria/suspensiva.;3;A
+;;;;;;;
+;;;;;Validaá∆o:;;
+;;;;;O c¢digo deve estar previamente cadastrado na TACES115- Tabela de C¢digo de Situaá∆o Tribut†ria do IBS e da CBS - Reforma Tribut†ria;;
+SAFX3008;;47;C¢digo de Classificaá∆o Tribut†ria do IBS e CBS - tributaá∆o regular;CCLASS_TRIB_REG_IBS_CBS;Informar o c¢digo de Classificaá∆o Tribut†ria do IBS e CBS, informado como seria caso n∆o cumprida a condiá∆o resolut¢ria/suspensiva.;6;A
+;;;;;Utilizar o c¢digo cClassTrib da tabela Utilizar o c¢digo cClassTrib da tabela CAD_CST_IBS_CBS_x_CCLASS_TRIB .;;
+;;;;;;;
+;;;;;Validaá∆o:;;
+;;;;;;;
+;;;;;O c¢digo deve estar cadastrado na taces117-Tabela de C¢digo de Situaá∆o Tribut†ria x Classificaá∆o Tribut†ria (do IBS e da CBS) -Reforma Tribut†ria e vinculado ao CST indicado no campo anterior.;;
+SAFX3008;;48;Valor da al°quota do IBS da UF - tributaá∆o regular;ALIQ_TRIB_REG_IBS_UF;Informar o valor da al°quota do IBS da UF. - tributaá∆o regular;003V004;N
+SAFX3008;;49;Valor do Tributo do IBS da UF - tributaá∆o regular;VLR_TRIB_REG_TRIB_IBS_UF;Informar o valor do Tributo do IBS da UF.- tributaá∆o regular;015V002;N
+SAFX3008;;50;Valor da al°quota da CBS - tributaá∆o regular;ALIQ_TRIB_REG_CBS;Informar o valor da al°quota da CBS. - tributaá∆o regular;003V004;N
+SAFX3008;;51;Valor do Tributo da CBS - tributaá∆o regular;VLR_TRIB_REG_TRIB_CBS;Informar o valor do Tributo da CBS.- tributaá∆o regular;015V002;N
+SAFX3008;;52;C¢digo de Classificaá∆o do CrÇdito Presumido do IBS;CCLASS_CRED_PRES_IBS;Informar o c¢digo de Classificaá∆o do CrÇdito Presumido do IBS. Utilizar tabela cCredPres;3;A
+SAFX3008;;53;Percentual do CrÇdito Presumido do IBS;PERC_CRED_PRES_IBS;Informar o percentual do CrÇdito Presumido do IBS.;003V004;N
+SAFX3008;;54;Al°quota do CrÇdito Presumido do IBS;ALIQ_CRED_PRES_IBS;Informar a al°quota do crÇdito presumido para o IBS;003V004;N
+SAFX3008;;55;Valor do CrÇdito Presumido do IBS;VLR_CRED_PRES_IBS;Informar o valor do CrÇdito Presumido do IBS.;015V002;N
+SAFX3008;;56;Valor do CrÇdito Presumido em condiá∆o suspensiva do IBS.;VLR_CRED_PRES_C_SUS_IBS;Informar o valor do CrÇdito Presumido em condiá∆o suspensiva. Valor do CrÇdito Presumido Condiá∆o Suspensiva do IBS. Preencher apenas para cClassCredPres com indicaá∆o de Condiá∆o Suspensiva.;015V002;N
+SAFX3008;;57;C¢digo de Classificaá∆o do CrÇdito Presumido da CBS;CCLASS_CRED_PRES_CBS;Informar o c¢digo de Classificaá∆o do CrÇdito Presumido da CBS. Utilizar tabela cCredPres;3;A
+SAFX3008;;58;Percentual do CrÇdito Presumido da CBS;PERC_CRED_PRES_CBS;Informar o percentual do CrÇdito Presumido da CBS.;003V004;N
+SAFX3008;;59;Al°quota do CrÇdito Presumido da CBS;ALIQ_CRED_PRES_CBS;Informar a al°quota do crÇdito presumido para a CBS;003V004;N
+SAFX3008;;60;Valor do CrÇdito Presumido da CBS;VLR_CRED_PRES_CBS;Informar o valor do CrÇdito Presumido da CBS.;015V002;N
+SAFX3008;;61;Valor do CrÇdito Presumido em condiá∆o suspensiva da CBS.;VLR_CRED_PRES_C_SUS_CBS;Informar o valor do CrÇdito Presumido em condiá∆o suspensiva da CBS. Valor do CrÇdito Presumido Condiá∆o Suspensiva. Preencher apenas para cClassCredPres com indicaá∆o de Condiá∆o Suspensiva.;015V002;N
+SAFX3008;;62;Quantidade tributada na monofasia;QTD_TRIB_MONO_IBS_CBS;Informar a quantidade tributada na monofasia. Informar a BC quantidade conforme unidade de medida estabelecida na legislaá∆o para o produto.;011V004;N
+SAFX3008;;63;Al°quota ad rem do IBS;ALIQ_AD_REM_IBS;Informar a al°quota ad rem do IBS.;003V004;N
+SAFX3008;;64;Al°qutoa ad rem da CBS;ALIQ_AD_REM_CBS;Informar a al°quota ad rem da CBS.;003V004;N
+SAFX3008;;65;Valor do IBS monof†sico;VLR_MONO_IBS;Informar o valor do IBS monof†sico. O valor do imposto Ç obtido pela multiplicaá∆o da al°quota ad rem pela quantidade do produto conforme unidade de medida estabelecida na legislaá∆o.;015V002;N
+SAFX3008;;66;Valor da CBS monof†sica;VLR_MONO_CBS;Informar o valor da CBS monof†sica. O valor do imposto Ç obtido pela multiplicaá∆o da al°quota ad rem pela quantidade do produto conforme unidade de medida estabelecida na legislaá∆o.;015V002;N
+SAFX3008;;67;Quantidade tributada sujeita Ö retená∆o na monofasia do IBS e da CBS;QTD_TRIB_RET_MONO_IBS_CBS;Informar a quantidade tributada sujeita Ö retená∆o na monofasia. Informar a BC do IBS e da CBS sujeita a retená∆o em quantidade conforme unidade de medida estabelecida na legislaá∆o para o produto.;011V004;N
+SAFX3008;;68;Al°quota ad rem do IBS sujeito a retená∆o;ALIQ_AD_REM_RET_IBS;Informar a al°quota ad rem do imposto sujeito a retená∆o.;003V004;N
+SAFX3008;;69;Valor do IBS monof†sico sujeito a retená∆o ;VLR_MONO_RET_IBS;Informar o valor do IBS monof†sico sujeito a retená∆o. Valor do IBS com retená∆o, a ser somado ao valor de IBS a ser recolhido.;015V002;N
+SAFX3008;;70;Al°quota ad rem da CBS sujeito a retená∆o;ALIQ_AD_REM_RET_CBS;Informar a al°quota ad rem da CBS sujeito a retená∆o.;003V004;N
+SAFX3008;;71;Valor da CBS monof†sico sujeito a retená∆o ;VLR_MONO_RET_CBS;Informar o valor da CBS monof†sico sujeito a retená∆o. Valor da CBS com retená∆o, a ser somado ao valor de CBS a ser recolhido.;015V002;N
+SAFX3008;;72;Quantidade tributada retida anteriormente do IBS e da CBS;QTD_TRIB_RET_ANT_IBS_CBS;Informar a quantidade tributada retida anteriormente. Informar a BC do IBS e da CBS em quantidade conforme unidade de medida estabelecida na legislaá∆o.;011V004;N
+SAFX3008;;73;Al°quota ad rem do IBS retido anteriormente;ALIQ_AD_REM_RET_ANT_IBS;Informar a al°quota ad rem do IBS retido anteriormente. Al°quota ad rem do IBS, estabelecida na legislaá∆o para o produto.;003V004;N
+SAFX3008;;74;Valor do IBS retido anteriormente;VLR_RET_ANT_IBS;Informar o valor do IBS retido anteriormente. O valor do IBS Ç obtido pela multiplicaá∆o da al°quota ad rem pela quantidade do produto conforme unidade de medida estabelecida na legislaá∆o.;015V002;N
+SAFX3008;;75;Al°quota ad rem da CBS retida anteriormente;ALIQ_AD_REM_RET_ANT_CBS;Informar a al°quota ad rem da CBS retida anteriormente. Al°quota ad rem da CBS, estabelecida na legislaá∆o para o produto.;003V004;N
+SAFX3008;;76;Valor da CBS retida anteriormente;VLR_RET_ANT_CBS;Informar o valor da CBS retida anteriormente. O valor da CBS Ç obtido pela multiplicaá∆o da al°quota ad rem pela quantidade do produto conforme unidade de medida estabelecida na legislaá∆o.;015V002;N
+SAFX3008;;77;Percentual do diferimento do imposto monof†sico do IBS;PERC_DIF_MONO_IBS;Informar o percentual do diferimento do imposto monof†sico do IBS. A ser aplicado em vIBSMono.;003V004;N
+SAFX3008;;78;Valor do IBS mono diferido.;VLR_MONO_DIF_IBS;Informar o valor do IBS mono diferido. A ser deduzido do valor do IBS.;015V002;N
+SAFX3008;;79;Percentual do diferimento do imposto monof†sico da CBS;PERC_DIF_MONO_CBS;Informar o percentual do diferimento do imposto monof†sico. A ser aplicado em vCBSMono.;003V004;N
+SAFX3008;;80;Valor da CBS Mono diferido;VLR_MONO_DIF_CBS;Informar o valor da CBS Mono diferido. A ser deduzido do valor da CBS.;015V002;N
+SAFX3008;;81;Al°quota do IBS de competància do Estado - Compras governamentais;ALIQ_IBS_UF_COMPRA_GOVERN;Informar a al°quota do IBS de competància do Estado em compras governamentais;003V004;N
+SAFX3008;;82;Valor do Tributo do IBS da UF calculado - Compras governamentais;VLR_IBS_UF_COMPRA_GOVERN;Informar o valor do tributo do IBS de competància do Munic°pio em compras governamentais;015V002;N
+SAFX3008;;83;Al°quota do IBS de competància do Munic°pio - Compras governamentais;ALIQ_IBS_MUN_COMPRA_GOVERN;Informar a al°quota do IBS de competància do Munic°pio em compras governamentais;003V004;N
+SAFX3008;;84;Valor do Tributo do IBS do Munic°pio calculado - Compras governamentais;VLR_IBS_MUN_COMPRA_GOVERN;Informar o valor do Tributo do IBS do Munic°pio calculado em compras governamentais;015V002;N
+SAFX3008;;85;Al°quota da CBS - Compras governamentais;ALIQ_CBS_COMPRA_GOVERN;Informar a al°quota da CBS em compras governamentais;003V004;N
+SAFX3008;;86;Valor do Tributo da CBS calculado - Compras governamentais;VLR_CBS_COMPRA_GOVERN;Informar o valor do Tributo da CBS calculado em compras governamentais;015V002;N
+SAFX3008;;87;Valor Total do Item da Nota;VLR_TOT_ITEM;Informar o valor total do Item, correspondente Ö sua participaá∆o no total da nota.;015V002;N
+;;;;;A soma dos itens dever† corresponder ao total da nota.;;
+SAFX3008;;88;N£mero do item do documento referenciado.;NUM_ITEM_DOC_REFER;Corresponde ao atributo ?nItem? do elemento ?det? do documento original.;3;N
+;;;;;Se o documento referenciado n∆o tiver item, indicar ?1?;;

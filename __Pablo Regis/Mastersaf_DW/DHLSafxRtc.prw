@@ -78,9 +78,15 @@ method newDHLSafxRtc() class DHLSafxRtc
 	::cTribMun := AllTrim(GetNewPar(RTC_PAR_TRIB_MU, RTC_DEF_TRIB_MU))
 	::cTribCBS := AllTrim(GetNewPar(RTC_PAR_TRIB_CB, RTC_DEF_TRIB_CB))
 
-	// Imposto Seletivo: nao ha codigo de tributo confirmado na F2D. Sem o
-	// parametro preenchido os campos de IS saem zerados, nunca estimados.
+	// Imposto Seletivo: nao ha sigla de tributo confirmada na F2D. Sem o
+	// parametro preenchido os campos de IS saem zerados, nunca estimados - e a
+	// comparacao usa a sentinela, nao string vazia, para que nenhum registro da
+	// F2D com tributo em branco seja exportado como Imposto Seletivo.
 	::cTribIS  := AllTrim(GetNewPar(RTC_PAR_TRIB_IS, ""))
+
+	if Empty(::cTribIS)
+		::cTribIS := RTC_TRIB_NAOCFG
+	endIf
 
 	// cClassTrib: o campo da CJ3 que o guarda nao esta confirmado no
 	// dicionario. Aceita somente nome de campo que exista no SX3 e pertenca
@@ -181,7 +187,9 @@ method qryTribItens(cTipoMov,cDoc,cSer,cCod,cLoja) class DHLSafxRtc
 	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribIS+"'  THEN RTCX.ALIQ  ELSE 0   END) "+RTC_COL_ALQ_IS+", "
 	cQry += "          SUM(CASE WHEN RTCX.TRIB = '"+::cTribIS+"'  THEN RTCX.VALOR ELSE 0   END) "+RTC_COL_VLR_IS+", "
 	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribIS+"'  THEN RTCX.CST   ELSE ' ' END) "+RTC_COL_CST_IS+", "
-	cQry += "          MAX(RTCX.CLSTRIB) "+RTC_COL_CLSTRIB+" "
+	cQry += "          MAX(CASE WHEN RTCX.TRIB IN ('"+::cTribUF+"','"+::cTribMun+"','"+::cTribCBS+"') "
+	cQry += "                    THEN RTCX.CLSTRIB ELSE ' ' END) "+RTC_COL_CLS_IC+", "
+	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribIS+"'  THEN RTCX.CLSTRIB ELSE ' ' END) "+RTC_COL_CLS_IS+" "
 	cQry += "   FROM ( SELECT F2D.F2D_IDREL IDREL, "
 	cQry += "                 COALESCE( (SELECT MAX(F2BR.F2B_TRIB) "
 	cQry += "                              FROM "+RetSqlName("F2B")+" F2BR "
@@ -241,7 +249,7 @@ method colTribSelect(cAlias) class DHLSafxRtc
 	          RTC_COL_BAS_IS, RTC_COL_ALQ_IS, RTC_COL_VLR_IS }
 
 	aChr := { RTC_COL_CST_UF, RTC_COL_CST_MU, RTC_COL_CST_CB,;
-	          RTC_COL_CST_IS, RTC_COL_CLSTRIB }
+	          RTC_COL_CST_IS, RTC_COL_CLS_IC, RTC_COL_CLS_IS }
 
 	for nI := 1 to Len(aNum)
 		cCol += ", COALESCE("+cAlias+"."+aNum[nI]+", 0) "+aNum[nI]+" "
@@ -262,7 +270,7 @@ Indica se o codigo do tributo do Imposto Seletivo esta configurado.
 @return logical, .T. quando ZZ_TRIBSEL esta preenchido
 /*/
 method hasTribIS() class DHLSafxRtc
-return !Empty(::cTribIS)
+return !Empty(::cTribIS) .and. ::cTribIS != RTC_TRIB_NAOCFG
 
 /*/{Protheus.doc} hasClassTrib
 Indica se o campo da CJ3 com o cClassTrib foi informado e existe no SX3.
@@ -305,7 +313,7 @@ method logConfig(cOrigem) class DHLSafxRtc
 	if ::hasClassTrib()
 		cMsg += " cClassTrib=" + ::cFldCls
 	else
-		cMsg += " cClassTrib=<nao configurado, " + RTC_PAR_CCLASTR + " vazio - campo sai em branco>"
+		cMsg += " cClassTrib=<nao configurado, " + RTC_PAR_CCLASTR + " vazio - posicoes 30 e 38 saem em branco>"
 	endIf
 
 	FWLogMsg("INFO", , "BusinessObject", FunName(), "", "01", cMsg, 0, 0, {})

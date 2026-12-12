@@ -25,11 +25,21 @@ A validacao de obrigatorios (ValReg) fica em DHLSafx:validRequired() e a
 gravacao em MsafDWFile, que ja escreve em arquivo .processing e publica o
 .txt somente no final - ver o item 9 da especificacao.
 
-ATENCAO - o leiaute oficial da SAFX3007/SAFX3008 ainda nao foi recebido da
-Thomson Reuters (Plano_Execucao_NFe_2027_IBS_CBS.md, Fase 0 item 4). Por
-isso a geracao e controlada pelo parametro ZZ_SFX3007, default .F.: enquanto
-estiver desligado a rotina registra o motivo em log e nao gera arquivo, para
-que um TXT preliminar nao chegue ao importador oficial.
+O leiaute oficial CHEGOU - manual "SAFX - 3007 e 3008.csv", 130 posicoes no
+cabecalho e 88 no item. Os includes safx3007.ch e safx3008.ch foram reescritos
+a partir dele em 11/12/2026; a conferencia campo a campo esta em
+plan/conformidade-leiaute-safx3007-3008-1.md.
+
+A SAFX3007/3008 e COMPLEMENTO da SAFX07/08, nao substituta: o leiaute oficial
+nao tem nenhum campo de dado do proprio documento - sem valor da nota, CFOP,
+chave da NF-e, situacao, UF, municipio, frete, seguro ou desconto. Ele traz a
+chave de ligacao com a SAFX07/08 e, dali em diante, so Reforma Tributaria.
+
+A geracao continua controlada pelo parametro ZZ_SFX3007: dos 218 campos do
+manual, os que a F2D/CJ3 alimenta sao base, aliquota, valor, CST e
+classificacao tributaria; os blocos de tributacao regular, credito presumido,
+monofasia e compras governamentais saem zerados por falta de origem, e nao
+estimados.
 
 Execucao interativa ou via JOB/Schedule:
   U_SAFX3007MSDW()                                       // ambiente corrente
@@ -66,9 +76,10 @@ user function SAFX3007MSDW(aCompany, nType, dDtFrom, dDtUntil)
 return lGerouArqs
 
 /*/{Protheus.doc} layoutLib
-Trava de seguranca do leiaute preliminar. Enquanto ZZ_SFX3007 nao for ligado
-pela area fiscal - o que pressupoe o manual oficial em maos e o include
-safx3007.ch conferido - a rotina nao gera arquivo.
+Trava de liberacao da interface. O manual oficial ja esta em maos e os
+includes safx3007.ch / safx3008.ch foram conferidos contra ele, mas a
+liberacao do envio ao importador continua sendo decisao da area fiscal -
+varios blocos do leiaute saem zerados por falta de origem na F2D.
 
 @type   function
 @author Pablo Regis
@@ -81,9 +92,9 @@ static function layoutLib()
 
 	if !lLib
 		FWLogMsg("WARN", , "BusinessObject", FunName(), "", "01",;
-			"[SAFX3007] Geracao desligada: o leiaute oficial da SAFX3007/SAFX3008 nao "+;
-			"foi homologado. Conferir o manual da Thomson Reuters, ajustar os includes "+;
-			"safx3007.ch e safx3008.ch e ligar o parametro ZZ_SFX3007.", 0, 0, {})
+			"[SAFX3007] Geracao desligada pelo parametro ZZ_SFX3007. Os includes ja "+;
+			"refletem o leiaute oficial (130 e 88 posicoes); a liberacao depende do "+;
+			"aceite da area fiscal - ver plan/conformidade-leiaute-safx3007-3008-1.md.", 0, 0, {})
 	endIf
 
 return lLib
@@ -253,7 +264,11 @@ return
 /*/{Protheus.doc} ctxCab
 Contexto do cabecalho repassado a SAFX3008, no mesmo formato {valor, nome}
 que DHLSafx:getFieldValue() consome. Evita que a rotina de itens recalcule
-indicador de participante e tipo de movimento do documento.
+indicador de participante, tipo de movimento e data fiscal do documento.
+
+As posicoes 1 a 11 das duas interfaces sao a mesma chave, logo tem de sair com
+valor identico nos dois arquivos: por isso a data fiscal vem resolvida pelo
+cabecalho (DHLSafx3007:getDtFiscal()) e nao e recalculada por item.
 
 @type   function
 @author Pablo Regis
@@ -267,20 +282,23 @@ static function ctxCab(oDHL3007, oSqlCab, cType)
 
 	local aCtx := {}
 
-	aAdd(aCtx, { cType                        , "CTYPE"     })
-	aAdd(aCtx, { oDHL3007:getTpMovto()         , "TPMOVTO"   })
-	aAdd(aCtx, { oDHL3007:getIndFisJur()       , "INDFISJUR" })
-	aAdd(aCtx, { oDHL3007:getCodFisJur()       , "CODFISJUR" })
-	aAdd(aCtx, { oDHL3007:getCodEstab()        , "CODESTAB"  })
-	aAdd(aCtx, { oSqlCab:getValue("F3_ENTRADA"), "DTESCRIT"  })
-	aAdd(aCtx, { oSqlCab:getValue("F3_CHVNFE") , "CHVNFE"    })
+	aAdd(aCtx, { cType                  , "CTYPE"     })
+	aAdd(aCtx, { oDHL3007:getTpMovto()   , "TPMOVTO"   })
+	aAdd(aCtx, { oDHL3007:getIndFisJur() , "INDFISJUR" })
+	aAdd(aCtx, { oDHL3007:getCodFisJur() , "CODFISJUR" })
+	aAdd(aCtx, { oDHL3007:getCodEstab()  , "CODESTAB"  })
+	aAdd(aCtx, { oDHL3007:getDtFiscal()  , "DTFISCAL"  })
 
 return aCtx
 
 /*/{Protheus.doc} totRtc
-Totaliza o documento percorrendo o cursor de itens que ja esta aberto: bases
-e valores de IBS/CBS/IS do Configurador e os valores de mercadoria, frete,
-seguro, desconto e outras despesas da SFT. Nenhuma query adicional.
+Totaliza o documento percorrendo o cursor de itens que ja esta aberto: bases,
+aliquotas, valores, CST e classificacao tributaria de IBS/CBS/IS do
+Configurador. Nenhuma query adicional.
+
+Valor de mercadoria, contabil, desconto, frete, seguro e outras despesas NAO
+sao totalizados aqui: o leiaute oficial da SAFX3007 nao tem esses campos -
+eles continuam saindo pela SAFX07.
 
 Regras da totalizacao:
   - base e valor de tributo somam;
@@ -302,7 +320,6 @@ static function totRtc(oSqlIten)
 	local aNum  := {}
 	local aAlq  := {}
 	local aChr  := {}
-	local aVlr  := {}
 	local nI    := 0
 	local nPos  := 0
 	local cVal  := ""
@@ -316,17 +333,10 @@ static function totRtc(oSqlIten)
 	// aliquotas: nao somam
 	aAlq := { RTC_COL_ALQ_UF, RTC_COL_ALQ_MU, RTC_COL_ALQ_CB, RTC_COL_ALQ_IS }
 
-	// CST e classificacao tributaria
+	// CST e classificacao tributaria - o leiaute oficial pede o cClassTrib do
+	// IBS/CBS separado do cClassTrib do Imposto Seletivo
 	aChr := { RTC_COL_CST_UF, RTC_COL_CST_MU, RTC_COL_CST_CB,;
-	          RTC_COL_CST_IS, RTC_COL_CLSTRIB }
-
-	// valores do documento: coluna de destino x campo da SFT
-	aVlr := { { TOT_COL_PROD , "FT_TOTAL"   },;
-	          { TOT_COL_CONT , "FT_VALCONT" },;
-	          { TOT_COL_DESC , "FT_DESCONT" },;
-	          { TOT_COL_FRETE, "FT_FRETE"   },;
-	          { TOT_COL_SEG  , "FT_SEGURO"  },;
-	          { TOT_COL_OUTRA, "FT_DESPESA" } }
+	          RTC_COL_CST_IS, RTC_COL_CLS_IC, RTC_COL_CLS_IS }
 
 	for nI := 1 to Len(aNum)
 		aAdd(aTot, { 0, aNum[nI] })
@@ -338,10 +348,6 @@ static function totRtc(oSqlIten)
 
 	for nI := 1 to Len(aChr)
 		aAdd(aTot, { "", aChr[nI] })
-	next nI
-
-	for nI := 1 to Len(aVlr)
-		aAdd(aTot, { 0, aVlr[nI,1] })
 	next nI
 
 	oSqlIten:goTop()
@@ -358,11 +364,6 @@ static function totRtc(oSqlIten)
 			if aTot[nPos,1] == 0
 				aTot[nPos,1] := oSqlIten:getValue(aAlq[nI])
 			endIf
-		next nI
-
-		for nI := 1 to Len(aVlr)
-			nPos := aScan(aTot, {|x| x[2] == aVlr[nI,1] })
-			aTot[nPos,1] += oSqlIten:getValue(aVlr[nI,2])
 		next nI
 
 		for nI := 1 to Len(aChr)
@@ -526,16 +527,14 @@ static function ramoCab(cEntSai, dDtFrom, dDtUntil)
 	cQry += "        XCAB.F3_EMINFE, "
 	cQry += "        XCAB.F3_CODRET, "
 	cQry += "        XCAB.F3_VALCONT, "
-	cQry += "        XCAB.F3_DESPESA, "
-	cQry += "        SA1.A1_ZZINDDW, SA1.A1_INSCR, SA1.A1_TIPO, SA1.A1_EST, SA1.A1_COD_MUN, "
-	cQry += "        SA2.A2_ZZINDDW, SA2.A2_INSCR, SA2.A2_TIPO, SA2.A2_EST, SA2.A2_COD_MUN "
+	cQry += "        SA1.A1_ZZINDDW, "
+	cQry += "        SA2.A2_ZZINDDW "
 	cQry += " FROM ( SELECT CASE WHEN F3_TIPO IN ('D','B') THEN '"+SAFX_MOVIMENTO_DEVOLUCAO+"' "
 	cQry += "                    ELSE '"+SAFX_MOVIMENTO_NORMAL+"' END TIPO_MOV, "
 	cQry += "               F3_TIPO, F3_NFISCAL, F3_SERIE, F3_CLIEFOR, F3_LOJA, "
 	cQry += "               F3_EMISSAO, F3_ENTRADA, F3_DTCANC, F3_CHVNFE, F3_ESPECIE, "
 	cQry += "               F3_ESTADO, F3_EMINFE, F3_CODRET, "
-	cQry += "               SUM(F3_VALCONT) F3_VALCONT, "
-	cQry += "               SUM(F3_DESPESA) F3_DESPESA "
+	cQry += "               SUM(F3_VALCONT) F3_VALCONT "
 	cQry += "        FROM "+RetSqlName("SF3")+" SF3 "
 	cQry += "        WHERE F3_FILIAL = '"+xFilial("SF3")+"' "
 
@@ -597,12 +596,13 @@ static function openIten(oSqlCab, oRtc)
 		cTpMov := "S"
 	endIf
 
-	cQry := " SELECT SFT.FT_ITEM, SFT.FT_PRODUTO, SFT.FT_QUANT, SFT.FT_PRCUNIT, "
-	cQry += "        SFT.FT_TOTAL, SFT.FT_VALCONT, SFT.FT_DESCONT, SFT.FT_FRETE, "
-	cQry += "        SFT.FT_SEGURO, SFT.FT_DESPESA, SFT.FT_CFOP, SFT.FT_NATOPER, "
-	cQry += "        SFT.FT_NFORI, SFT.FT_SERORI, SFT.FT_ITEMORI, SFT.FT_CHVNFE, "
-	cQry += "        SFT.FT_IDTRIB, "
-	cQry += "        SB1.B1_DESC, SB1.B1_POSIPI, SB1.B1_UM, SB1.B1_TIPO "
+	// Somente as colunas que DHLSafx3007 e DHLSafx3008 consomem no leiaute
+	// oficial: o item nao exporta mais descricao, NBM, CFOP, natureza,
+	// quantidade, preco unitario, frete, seguro nem desconto - esses campos
+	// nao existem na SAFX3008 e continuam saindo pela SAFX08.
+	cQry := " SELECT SFT.FT_ITEM, SFT.FT_PRODUTO, SFT.FT_TOTAL, "
+	cQry += "        SFT.FT_NFORI, SFT.FT_ITEMORI, SFT.FT_IDTRIB, "
+	cQry += "        SB1.B1_UM, SB1.B1_TIPO "
 	cQry += oRtc:colTribSelect(RTC_ALIAS_AGREG)
 	cQry += " FROM "+RetSqlName("SFT")+" SFT "
 	cQry += " INNER JOIN "+RetSqlName("SB1")+" SB1 ON SB1.B1_FILIAL = '"+xFilial("SB1")+"' "
