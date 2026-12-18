@@ -67,6 +67,11 @@ user function ProcMsaNFe(oXml, cKey, cType, cSeries, cInvoice, cCustSupl, cBranc
 	private lRefTribCo	:= dDataBase >= dDataRTC
 	private lRtcVOutro	:= SuperGetMv("ZZ_RCOVOUT", .F., .T.)
 	private aRtcIbsCbs	:= {}
+	// INICIO Pablo Regis 15/12/2026 - origem do IBS/CBS somado ao vOutro.
+	// AG2 continua lendo da SZA/SZB (IP_040 enviado pelo SAP). As demais
+	// filiais passam a ler vIBSUF, vIBSMun e vCBS das tags do proprio XML.
+	private lRtcSZB		:= (FwUnitBusiness() == DHL_BUSINESSUNIT_AG2)
+	// FIM Pablo Regis 15/12/2026
 
 	cTxtFile := "" //ajuste Denis Dias | 10/06/2018 - anterior sem atribuição
 	// INICIO Pablo Regis 18/11/2026 - Auditoria de tags da Reforma Tributaria, controle
@@ -76,9 +81,12 @@ user function ProcMsaNFe(oXml, cKey, cType, cSeries, cInvoice, cCustSupl, cBranc
 	// FIM Pablo Regis 18/11/2026
 
 		// unica vez (usado na tag vOutro do item e no total vOutro do ICMSTot)
-	if lRefTribCo .and. lRtcVOutro
+	// INICIO Pablo Regis 15/12/2026 - so a AG2 consulta SZA/SZB. Nas demais
+	// filiais o aRtcIbsCbs fica vazio e a leitura vem do XML (RtcIbsCbsXml)
+	if lRefTribCo .and. lRtcVOutro .and. lRtcSZB
 		aRtcIbsCbs := RcoIbsCbs(cNrInvoice, cNrSeries)
 	endif
+	// FIM Pablo Regis 15/12/2026
 
 	if !lSerCont
 		mountTags()     		                                      	
@@ -1677,6 +1685,8 @@ return
 * Instancia o objeto que representa o atributo "EXTIPI"
 */ 
 static function DoEXTIPI()
+
+	Local _cOutros := getVOutroItem()
 	
 	oEXTIPI := MsafNFeTag():newMsafNFeTag("")
 		
@@ -1702,7 +1712,12 @@ static function DoEXTIPI()
 	oEXTIPI:setAttributeValue("vSeg"		,validTagValue("oDetProd:_prod:_vSeg:text"))
 	oEXTIPI:setAttributeValue("vDesc"		,validTagValue("oDetProd:_prod:_vDesc:text"))
 	// oEXTIPI:setAttributeValue("vOutro"		,validTagValue("oDetProd:_prod:_vOutro:text"))
-	 oEXTIPI:setAttributeValue("vOutro"		,getVOutroItem())
+	If Val(_cOutros) == 0
+	 	oEXTIPI:setAttributeValue("vOutro"		, EMPTY_VALUE)
+	Else
+		oEXTIPI:setAttributeValue("vOutro"		, _cOutros)
+	EndIf 
+
 	oEXTIPI:setAttributeValue("indTot"		,validTagValue("oDetProd:_prod:_indTot:text"))
 	oEXTIPI:setAttributeValue("indBemMovelUsado",validTagValue("oDetProd:_prod:_indBemMovelUsado:text"))
 	
@@ -6278,15 +6293,28 @@ return
 
 /*/{Protheus.doc} getVOutroItem
 Retorna o valor da tag vOutro do item (prod) posicionado em oDetProd: valor do XML
-acrescido do total de IBS + CBS do item enviado pelo SAP no IP_040 (SZB), lido de
-aRtcIbsCbs (carregado uma unica vez por U_RcoIbsCbs em ProcRCOMsa).
+acrescido do total de IBS + CBS do item. A ORIGEM do IBS/CBS depende da filial:
 
-Item do XML x SZB: cProd = ZB_ITEM e nItem = ZB_LINITEM (mesma chave do getPOCustomer).
+  FwUnitBusiness() == DHL_BUSINESSUNIT_AG2 -> SZA/SZB (IP_040 enviado pelo SAP),
+  lido de aRtcIbsCbs (carregado uma unica vez por RcoIbsCbs). Item do XML x SZB:
+  cProd = ZB_ITEM e nItem = ZB_LINITEM (mesma chave do getPOCustomer).
+
+  Demais filiais -> tags do proprio XML (vIBSUF + vIBSMun + vCBS do imposto de
+  codigo IBSCBS do item), via RtcIbsCbsXml. Essas filiais nao recebem o IP_040.
+
+Com lTotalItens = .T. devolve a soma de todos os itens da nota, usada no vOutro do
+icms_Tot (getNVOutros). Nesse modo o oDetProd chega nulo e o acumulado parte de zero:
+o total soma apenas o IBS/CBS, sem o vOutro proprio de cada item (comportamento
+preexistente, mantido de proposito nas duas origens).
+
 Sem IBS/CBS para o item (ou antes de MV_RTC55 / ZZ_RCOVOUT = .F.) devolve o valor do XML.
 
 @type function
 @author Wellington Santana
 @since 07/12/2026
+@history 15/12/2026, Pablo Regis, Caminho alternativo lendo IBS/CBS das tags do XML
+                                  para filiais diferentes da AG2
+@param lTotalItens, logical, .T. soma o IBS/CBS de todos os itens da nota
 @return character, Valor da tag vOutro do item
 /*/
 static function getVOutroItem(lTotalItens)
@@ -6295,26 +6323,91 @@ static function getVOutroItem(lTotalItens)
 	local cChave	:= ""
 	local nPos		:= 0
 	Local ni		:= 0
+	local aDetXml	:= {}
 
 	Default lTotalItens := .F.
 	
-		if lRefTribCo .and. lRtcVOutro .and. len(aRtcIbsCbs) > 0
-			If !lTotalItens
-				cChave	:= allTrim(validTagValue("oDetProd:_prod:_cProd:text")) + "|" + cValToChar(val(validTagValue("oDetProd:_nItem:text")))
-				nPos	:= aScan(aRtcIbsCbs, {|x| x[1] == cChave})
-				if nPos > 0 .and. aRtcIbsCbs[nPos][5] > 0
-					cVOutro := allTrim(str(val(allTrim(cVOutro)) + aRtcIbsCbs[nPos][5], 15, 2))
+		// INICIO Pablo Regis 15/12/2026 - dois caminhos para o IBS/CBS do vOutro.
+		// O gate de vigencia (lRefTribCo) e o parametro ZZ_RCOVOUT (lRtcVOutro)
+		// continuam valendo para as duas origens, conforme definido pelo usuario.
+		if lRefTribCo .and. lRtcVOutro
+
+			if lRtcSZB
+
+				// AG2: IBS/CBS vem da SZA/SZB (IP_040 do SAP) - comportamento original
+				if len(aRtcIbsCbs) > 0
+					If !lTotalItens
+						cChave	:= allTrim(validTagValue("oDetProd:_prod:_cProd:text")) + "|" + cValToChar(val(validTagValue("oDetProd:_nItem:text")))
+						nPos	:= aScan(aRtcIbsCbs, {|x| x[1] == cChave})
+						if nPos > 0 .and. aRtcIbsCbs[nPos][5] > 0
+							cVOutro := allTrim(str(val(allTrim(cVOutro)) + aRtcIbsCbs[nPos][5], 15, 2))
+						endif
+					Else
+
+						For ni := 1 To Len(aRtcIbsCbs)
+								cVOutro := allTrim(str(val(allTrim(cVOutro)) + aRtcIbsCbs[ni][5], 15, 2))
+						Next ni
+
+					EndIf	
 				endif
-			Else
 
-				For ni := 1 To Len(aRtcIbsCbs)
-						cVOutro := allTrim(str(val(allTrim(cVOutro)) + aRtcIbsCbs[ni][5], 15, 2))
-				Next ni
+			else
 
-			EndIf	
+				// Demais filiais: IBS UF + IBS Mun + CBS lidos das tags do XML
+				If !lTotalItens
+					cVOutro := allTrim(str(val(allTrim(cVOutro)) + RtcIbsCbsXml(oDetProd), 15, 2))
+				Else
+
+					aDetXml := retArrayAtribute("infNfe:_det")
+					For ni := 1 To Len(aDetXml)
+						cVOutro := allTrim(str(val(allTrim(cVOutro)) + RtcIbsCbsXml(aDetXml[ni]), 15, 2))
+					Next ni
+
+				EndIf
+
+			endif
+
 		endif
+		// FIM Pablo Regis 15/12/2026
 		
 return cVOutro
+
+
+/*/{Protheus.doc} RtcIbsCbsXml
+Retorna o total de IBS UF + IBS Municipal + CBS de UM item, lido das tags do
+proprio XML (no imposto de codigo IBSCBS do item), e nao da SZA/SZB.
+
+Usado pelas filiais cujo FwUnitBusiness() e diferente de DHL_BUSINESSUNIT_AG2,
+que nao recebem o IP_040 do SAP. Caminhos de leitura identicos aos ja usados
+pelas DogIBSUF, DogIBSMu e DogCBS:
+  tributo:_gIBSCBS:_gIBSUF:_vIBSUF   (IBS UF)
+  tributo:_gIBSCBS:_gIBSMun:_vIBSMun (IBS Municipal)
+  tributo:_gIBSCBS:_gCBS:_vCBS       (CBS)
+
+lFormatZero = .F. para que a ausencia da tag devolva vazio, e nao "0.00".
+
+@type function
+@author Pablo Regis
+@since 15/12/2026
+@param oItem, object, Item do XML (elemento de infNfe:_det)
+@return numeric, Soma de vIBSUF + vIBSMun + vCBS do item
+/*/
+static function RtcIbsCbsXml(oItem)
+
+	local nRet			:= 0
+	local cTax			:= "IBSCBS"
+	local cAliq			:= ""
+	local lFormatZero	:= .F.
+
+	if oItem == nil
+		return 0
+	endif
+
+	nRet += val(retValTax(cTax, cAliq, oItem, "vIBSUF" , "tributo:_gIBSCBS:_gIBSUF" , lFormatZero))
+	nRet += val(retValTax(cTax, cAliq, oItem, "vIBSMun", "tributo:_gIBSCBS:_gIBSMun", lFormatZero))
+	nRet += val(retValTax(cTax, cAliq, oItem, "vCBS"   , "tributo:_gIBSCBS:_gCBS"   , lFormatZero))
+
+return nRet
 
 
 /*/{Protheus.doc} RcoIbsCbs
