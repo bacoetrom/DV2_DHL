@@ -72,6 +72,15 @@ user function ProcMsaNFe(oXml, cKey, cType, cSeries, cInvoice, cCustSupl, cBranc
 	// filiais passam a ler vIBSUF, vIBSMun e vCBS das tags do proprio XML.
 	private lRtcSZB		:= (FwUnitBusiness() == DHL_BUSINESSUNIT_AG2)
 	// FIM Pablo Regis 15/12/2026
+	// INICIO Pablo Regis 18/12/2026 - codigos do tributo lidos UMA vez (SonarQube G2).
+	// O DoICMSPrev() chamava GetNewPar a cada item. Mesmo padrao ja adotado no
+	// ProcRCOMsa e no ProcRSymbMsa.
+	//   ZZ_TRIBPRE: codigo do imposto proprio do ICMS previsto no XML do padrao novo
+	//               (pacote DSERTSS1-45525), default "ICMSPREVISTOPAGTOANTECIP".
+	//   ZZ_TRIBICM: codigo do ICMS, usado no fallback do caminho antigo.
+	private cRtcTaxIcm	:= GetNewPar("ZZ_TRIBICM", "ICMS")
+	private cRtcTaxIcmP	:= GetNewPar("ZZ_TRIBPRE", "ICMSPREVISTOPAGTOANTECIP")
+	// FIM Pablo Regis 18/12/2026
 
 	cTxtFile := "" //ajuste Denis Dias | 10/06/2018 - anterior sem atribuição
 	// INICIO Pablo Regis 18/11/2026 - Auditoria de tags da Reforma Tributaria, controle
@@ -1685,9 +1694,9 @@ return
 * Instancia o objeto que representa o atributo "EXTIPI"
 */ 
 static function DoEXTIPI()
-
-	Local _cOutros := getVOutroItem()
 	
+	Local _cOutro	:= ""
+
 	oEXTIPI := MsafNFeTag():newMsafNFeTag("")
 		
 	oEXTIPI:setAttributeValue("cBenef"		,validTagValue("oDetProd:_prod:_cBenef:text"))  //Alterado por Denis Dias | 15/06/2018 - Alterado para cBenef conforme Doc. MasterSAF 4.0
@@ -1712,12 +1721,17 @@ static function DoEXTIPI()
 	oEXTIPI:setAttributeValue("vSeg"		,validTagValue("oDetProd:_prod:_vSeg:text"))
 	oEXTIPI:setAttributeValue("vDesc"		,validTagValue("oDetProd:_prod:_vDesc:text"))
 	// oEXTIPI:setAttributeValue("vOutro"		,validTagValue("oDetProd:_prod:_vOutro:text"))
-	If Val(_cOutros) == 0
-	 	oEXTIPI:setAttributeValue("vOutro"		, EMPTY_VALUE)
-	Else
-		oEXTIPI:setAttributeValue("vOutro"		, _cOutros)
-	EndIf 
+	_cOutro	:= getVOutroItem()
 
+	If Val(_cOutro) == 0
+		oEXTIPI:setAttributeValue("vOutro"		, EMPTY_VALUE )
+	Else
+		oEXTIPI:setAttributeValue("vOutro"		, _cOutro )
+	EndIf
+	
+
+
+	
 	oEXTIPI:setAttributeValue("indTot"		,validTagValue("oDetProd:_prod:_indTot:text"))
 	oEXTIPI:setAttributeValue("indBemMovelUsado",validTagValue("oDetProd:_prod:_indBemMovelUsado:text"))
 	
@@ -3941,12 +3955,22 @@ return
 static function DovItem()
 
 	Local _nItem	:= 0
+	Local _nValItem	:= 0
+	Local aDetXml	:= {}
 	local oUtils	:= IpUtilsObject():newIpUtilsObject()
 
-	ovItem 	:= MsafNFeTag():newMsafNFeTag("vItem")
-	_nItem	:= Val(getVOutroItem()) +Val(validTagValue("oDetProd:_vItem:text"))
-	
-	ovItem:setAttributeValue("vItem", oUtils:strAnyType(_nItem, "@R 999999999999.99") )
+	ovItem 			:= MsafNFeTag():newMsafNFeTag("vItem")
+	_nItem			:= Val(validTagValue("oDetProd:_nItem:text"))
+	_nValItem		:= Val(getVOutroItem()) +Val(validTagValue("oDetProd:_vItem:text"))
+
+	If !lRtcSZB
+		
+		aDetXml 	:= retArrayAtribute("infNfe:_det")
+		_nValItem 	+= RtcIbsCbsXml(aDetXml[_nItem])
+
+	EndIf
+
+	ovItem:setAttributeValue("vItem", oUtils:strAnyType(_nValItem, "@R 999999999999.99") )
 	
 	oDet:addElementNode(ovItem)
 
@@ -5419,18 +5443,55 @@ static function DogEstCred()
 return
 
 /**
-* Instancia o objeto que representa a tag "ICMSPrevistoPagtoAntecip"
+* Instancia o objeto que representa a tag "ICMS_Previsto" (245b.01)
 * XML oficial: det/imposto/ICMS/ICMSPrevistoPagtoAntecip - debito 06
 * A partir de 01/03/2027 a ausencia gera rejeicao 1281
+*
+* ALTERADO Pablo Regis 18/12/2026 - pacote PACOTE_DE_CORRECAO_000000_DSERTSS1-45525
+* (release 12.1.2510, nfesefaz de 10/12/2026). Analise em
+* __Pablo Regis/Mastersaf_NFe/Analise_nfesefaz_DSERTSS1-45525.md, secao 3.
+*
+* O padrao novo mudou ONDE grava o valor:
+*   antes -> <imposto><codigo>ICMS</codigo>
+*              <tributo><ICMSPrevistoPagtoAntecip><vICMSPrevisto>
+*   agora -> <imposto><codigo>ICMSPREVISTOPAGTOANTECIP</codigo>
+*              <tributo><vICMSPrevisto>
+*
+* Virou imposto PROPRIO e, no item que o tem, o grupo ICMS deixa de existir. O
+* leiaute DFe 4.19 confirma a semantica: o ICMS_Previsto e "alternativo aos demais
+* grupos de ICMS do item". Lendo so o caminho antigo, o retValTax() nao achava o
+* no e o vICMSPrevisto saia VAZIO no TXT.
+*
+* A leitura tenta o caminho novo e, se vier vazio, cai no antigo. O fallback existe
+* porque a analise levantou duas saidas: (a) ajustar a leitura aqui ou (b) adaptar o
+* nfesefaz para gravar no formato antigo. Com as duas tentativas o gerador atende as
+* duas, e a escolha feita no merge do nfesefaz nao vira acoplamento silencioso.
+*
+* O codigo do imposto sai da sigla do Configurador de Tributos, que e cadastro e nao
+* constante de fonte - dai o ZZ_TRIBPRE, no mesmo padrao do ZZ_TRIBICM.
+*
+* Bloco vazio: MANTIDO por decisao da DHL em 18/12/2026. O leiaute diz que bloco
+* opcional nao e gerado sem conteudo, mas os blocos icms_NN do item ja saem vazios
+* desde 2014 e o integrador convive com isso; suprimir so o ICMS_Previsto criaria
+* dois criterios no mesmo TXT sem aval do fornecedor. Diferente do DoDfeRef(), onde
+* a supressao foi decidida em 27/11/2026.
 **/
 static function DoICMSPrev()
 
-	local cTax		:= GetNewPar("ZZ_TRIBICM", "ICMS")
 	local cAliq		:= ""
+	local cValPrev	:= ""
+
+	// INICIO Pablo Regis 18/12/2026 - caminho novo do pacote DSERTSS1-45525
+	cValPrev := retValTax(cRtcTaxIcmP, cAliq, oDetProd, "vICMSPrevisto", "tributo")
+
+	if Empty(cValPrev)
+		cValPrev := retValTax(cRtcTaxIcm, cAliq, oDetProd, "vICMSPrevisto", "tributo:_ICMSPrevistoPagtoAntecip")
+	endIf
+	// FIM Pablo Regis 18/12/2026
 
 	oICMSPrevAnt := MsafNFeTag():newMsafNFeTag(MSA_TAG_ICMSPREV)
 
-	oICMSPrevAnt:setAttributeValue("vICMSPrevisto",retValTax(cTax,cAliq, oDetProd, "vICMSPrevisto","tributo:_ICMSPrevistoPagtoAntecip"))
+	oICMSPrevAnt:setAttributeValue("vICMSPrevisto", cValPrev)
 
 	oICMS:addElementNode(oICMSPrevAnt)
 
@@ -5826,14 +5887,25 @@ return
 **/ 
 static function DovNFTot()
 
-	Local lFormatZero := .T.
-	Local nIbsCbs := 0
-	Local nNfTotal := val(retValueAttribute("infNfe:_total:_vNFTot:text", lFormatZero))
-	local oUtils	  := IpUtilsObject():newIpUtilsObject()
+	Local lFormatZero 	:= .T.
+	Local nIbsCbs 		:= 0
+	Local ni			:= 0
+	Local aDetXml	:= {}
+	Local nNfTotal 		:= val(retValueAttribute("infNfe:_total:_vNFTot:text", lFormatZero))
+	local oUtils	  	:= IpUtilsObject():newIpUtilsObject()
 	
 	nIbsCbs := val(getNVOutros())	
 	
 	ovNFTot := MsafNFeTag():newMsafNFeTag("")
+
+	If !lRtcSZB
+		
+		aDetXml 	:= retArrayAtribute("infNfe:_det")
+		For ni := 1 To Len( aDetXml )
+			nIbsCbs 	+= RtcIbsCbsXml(aDetXml[ni])
+		Next
+
+	EndIf
 
 	If  nIbsCbs   > 0
 		ovNFTot:setAttributeValue("vNFTot", oUtils:strAnyType(nNfTotal + nIbsCbs, "@R 999999999999.99") )
@@ -6323,7 +6395,6 @@ static function getVOutroItem(lTotalItens)
 	local cChave	:= ""
 	local nPos		:= 0
 	Local ni		:= 0
-	local aDetXml	:= {}
 
 	Default lTotalItens := .F.
 	
@@ -6353,17 +6424,7 @@ static function getVOutroItem(lTotalItens)
 
 			else
 
-				// Demais filiais: IBS UF + IBS Mun + CBS lidos das tags do XML
-				If !lTotalItens
-					cVOutro := allTrim(str(val(allTrim(cVOutro)) + RtcIbsCbsXml(oDetProd), 15, 2))
-				Else
-
-					aDetXml := retArrayAtribute("infNfe:_det")
-					For ni := 1 To Len(aDetXml)
-						cVOutro := allTrim(str(val(allTrim(cVOutro)) + RtcIbsCbsXml(aDetXml[ni]), 15, 2))
-					Next ni
-
-				EndIf
+				cVOutro := allTrim(str(val(allTrim(cVOutro)), 15, 2))
 
 			endif
 

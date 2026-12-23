@@ -58,6 +58,11 @@ user function ProcRSymbMsa(oXml, cKey, cType, cSeries, cInvoice, cCustSupl, cBra
 	// cRtcTaxIcm / cRtcTaxIS : codigos do tributo no XML, lidos uma unica vez (SonarQube G2)
 	private lRefTribCo	:= dDataBase >= dDataRTC
 	private cRtcTaxIcm	:= GetNewPar("ZZ_TRIBICM", "ICMS")
+	// INICIO Pablo Regis 18/12/2026 - ZZ_TRIBPRE: codigo do imposto proprio do ICMS
+	// previsto no XML do padrao novo (pacote DSERTSS1-45525). O ZZ_TRIBICM acima
+	// passa a servir so ao fallback do caminho antigo.
+	private cRtcTaxIcmP	:= GetNewPar("ZZ_TRIBPRE", "ICMSPREVISTOPAGTOANTECIP")
+	// FIM Pablo Regis 18/12/2026
 	private cRtcTaxIS		:= GetNewPar("ZZ_TRIBIS", "IS")
 
 	// Auditoria de tags da Reforma Tributaria: so registra em log a tag esperada que nao veio
@@ -4600,15 +4605,41 @@ return
 * A partir de 01/03/2027 a ausencia gera rejeicao 1281
 * ALTERADO Wellington Santana 03/12/2026 - marcador ICMS_Previsto do leiaute DFe 4.19 (antes
 * "ICMSPrevistoPagtoAntecip") e renomeada de DoICMSPrevAntecip (ProcMsaNFe versao 02)
+*
+* ALTERADO Pablo Regis 18/12/2026 - pacote PACOTE_DE_CORRECAO_000000_DSERTSS1-45525
+* (release 12.1.2510, nfesefaz de 10/12/2026). Analise em
+* __Pablo Regis/Mastersaf_NFe/Analise_nfesefaz_DSERTSS1-45525.md, secao 3.
+* Mesma alteracao aplicada no ProcMsaNFe e no ProcRCOMsa.
+*
+* O padrao novo mudou ONDE grava o valor:
+*   antes -> <imposto><codigo>ICMS</codigo>
+*              <tributo><ICMSPrevistoPagtoAntecip><vICMSPrevisto>
+*   agora -> <imposto><codigo>ICMSPREVISTOPAGTOANTECIP</codigo>
+*              <tributo><vICMSPrevisto>
+*
+* Virou imposto PROPRIO e, no item que o tem, o grupo ICMS deixa de existir. Lendo
+* so o caminho antigo, o retValTax() nao achava o no e o vICMSPrevisto saia VAZIO.
+* A leitura tenta o caminho novo e, se vier vazio, cai no antigo (fallback para o
+* caso de o merge do nfesefaz optar por gravar no formato antigo).
+*
+* Bloco vazio: MANTIDO por decisao da DHL em 18/12/2026, como nos outros dois geradores.
 **/
 static function DoICMSPrev()
 
-	local cTax		:= cRtcTaxIcm	// lido uma vez em ProcRSymbMsa() (ZZ_TRIBICM, default "ICMS")
 	local cAliq		:= ""
+	local cValPrev	:= ""
+
+	// INICIO Pablo Regis 18/12/2026 - caminho novo do pacote DSERTSS1-45525
+	cValPrev := retValTax(cRtcTaxIcmP, cAliq, oDetProd, "vICMSPrevisto", "tributo")
+
+	if Empty(cValPrev)
+		cValPrev := retValTax(cRtcTaxIcm, cAliq, oDetProd, "vICMSPrevisto", "tributo:_ICMSPrevistoPagtoAntecip")
+	endIf
+	// FIM Pablo Regis 18/12/2026
 
 	oICMSPrevAnt := MsafNFeTag():newMsafNFeTag(MSA_TAG_ICMSPREV)
 
-	oICMSPrevAnt:setAttributeValue("vICMSPrevisto",retValTax(cTax,cAliq, oDetProd, "vICMSPrevisto","tributo:_ICMSPrevistoPagtoAntecip"))
+	oICMSPrevAnt:setAttributeValue("vICMSPrevisto", cValPrev)
 
 	oICMS:addElementNode(oICMSPrevAnt)
 
