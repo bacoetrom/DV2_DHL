@@ -1,0 +1,229 @@
+# Diagnóstico — SAFX3007 / SAFX3008 não estão gerando IBS, CBS e CST
+
+**Data:** 23/12/2026 · **Branch:** `pgr_mastersaf_scj` · **Banco:** Oracle · **Sufixo de tabela:** `100`
+**Nota de exemplo:** `000038889` / série `101` / **saída** (`FT_TIPOMOV = 'S'`) / `F2D_TABELA = 'SD2'`
+**Fontes analisados:** pacote `__Pablo Regis/Mastersaf_DW_v3/` (versão de 18/12/2026, mais nova que a de `PROTHEUS/`)
+
+> ⚠️ **Correção de 23/12 — leia antes de concluir qualquer coisa.** A primeira versão das consultas 04, 09 e 10 lia as siglas direto do SX6. Se `ZZ_TRIBSUF/SMU/CBS` **não existirem** no SX6, `MAX(X6_CONTEUD)` devolve `NULL`, a comparação `TRIB = NULL` é sempre desconhecida e **tudo sai zero por artefato da consulta**, não por defeito da rotina — que nesse caso usaria o default compilado no `safxrtc.ch`.
+>
+> Se você rodou a consulta consolidada antes desta correção e viu tudo zerado, **rode de novo**: comece por `10a`.
+
+> 📌 **Os arquivos `.sql` são SQL puro: um `SELECT` por arquivo, sem nenhum comentário e sem `WITH ... AS`.** Toda a explicação vive aqui, neste LEIAME. Não há `--` em lugar nenhum (nem como cabeçalho), não há `;` dentro de texto e não há mais de um comando por arquivo — é colar e rodar. Subconsultas e tabelas derivadas no `FROM` continuam sendo usadas.
+>
+> Por isso as siglas entram como **literal** (`'IBSEST'`, `'IBSMUN'`, `'CBSFED'`) em vez de serem lidas do SX6. Tem um ganho: você **vê** contra o que a comparação está sendo feita, em vez de depender de um valor invisível.
+
+---
+
+## 1. Ordem de execução
+
+Comece pelo grupo **11** e pelo **10a**. Os demais detalham a hipótese que acusar.
+
+| Arquivo | O que responde | Nota? |
+|---|---|---|
+| **`11a-parametros-existem`** | **Comece aqui.** Os parâmetros `ZZ_TRIB*` existem no SX6, estão vazios ou ausentes? | não |
+| **`11b-dump-f2d-nota`** | Dump cru da F2D da nota: `F2D_TRIB` entre colchetes, base, valor, tamanho gravado vs. conteúdo, e as 3 resoluções de sigla (vigente / qualquer / sem filtro de filial) | sim |
+| **`11c-f2d-por-sigla`** | A F2D da nota agrupada pela sigla resolvida, **sem literal nenhum**. É a tabela que o arquivo deveria refletir | sim |
+| `11d-f2d-sem-filtro` | Se a 11b não achou F2D: procura pelo `IDREL` sem filtro de filial, tabela nem exclusão, e diz qual filtro derrubou | sim |
+| `11e-sd1-ou-sd2` | A nota está gravada na F2D como `SD1` em vez de `SD2`? | sim |
+| **`10a-sigla-em-uso`** | Qual sigla a rotina usa de verdade (reproduz o `GetNewPar()`). A coluna `SIGLA_EM_USO` é a resposta | não |
+| **`10b-veredito`** | As 11 hipóteses, uma linha cada, com veredito automático | não |
+| `10c-valor-descartado` | H7 — quanto de tributo a F2D tem que o arquivo não exporta | não |
+| `10d-nota-resumo` | A nota em uma linha: itens, itens sem `FT_IDTRIB`, linhas de F2D, valor total | sim |
+| `01a-parametros-sx6` | Conteúdo dos parâmetros, com o veredito de cada um | não |
+| `01b-parametros-ausentes` | Quais parâmetros **não existem** no SX6 (vale o default compilado) | não |
+| `02a-f2b-panorama-por-sigla` | Siglas × regras × `F2B_ALTERA` na F2B | não |
+| `02b-f2b-regras-da-reforma` | As regras de `IBSEST`, `IBSMUN` e `CBSFED`, marcando `TR0001/2/3` | não |
+| `02c-f2b-regra-com-varias-siglas` | Regra com mais de uma sigla — causa de classificação no tributo errado | não |
+| `02d-f2b-veredito-do-parametro` | O conteúdo do parâmetro casa com sigla, com regra, ou com nada | não |
+| `03a-f2d-nota-linha-a-linha` | Linha a linha da F2D da nota, com a sigla e **qual nível** do `COALESCE` resolveu | sim |
+| `03b-f2d-nota-por-sigla` | O mesmo, agregado por sigla | sim |
+| `04a-filtro-de-entrada` | Em que etapa o filtro da SFT perde a nota (5 contagens) | sim |
+| `04b-simula-tabela-derivada` | Reproduz o `qryTribItens()` exato. Se der zero aqui, dá zero no arquivo | sim |
+| `05a-cj3-cobertura` | Quantas linhas da F2D têm CJ3, e quantas têm CJ3 sem CST | não |
+| `05b-cst-distribuicao` | Distribuição dos CST, com o **efeito de cada um** no arquivo | não |
+| `05c-cst-divergente` | Itens cujo CST diverge entre as siglas (fazem o campo sair em branco) | não |
+| `05d-cj3-ligacao-idf2d` | A ligação `CJ3_IDF2D = F2D_ID` vale mesmo nesta base? | não |
+| `05e-cst-da-nota` | CST item a item da nota, com o efeito de cada um | sim |
+| `06a-sft-panorama-periodo` | Itens do período com e sem `FT_IDTRIB`, com e sem F2D | não |
+| `06b-f2d-tabela` | Valores de `F2D_TABELA` — o que a rotina lê e o que ela ignora | não |
+| `06c-f2d-dtexcl` | Linhas vigentes vs. excluídas logicamente no Configurador | não |
+| `06d-itens-sem-idtrib` | Lista dos itens sem `FT_IDTRIB` no período | não |
+| `06e-nota-idtrib` | Os itens da nota têm `FT_IDTRIB`? Têm F2D? | sim |
+| `07a-sx3-campos-cj3` | Todos os campos da CJ3, marcando os candidatos a `ZZ_SFXCCLT` | não |
+| `07b-sx3-busca-classtrib` | Busca `cClassTrib` em qualquer tabela, caso não esteja na CJ3 | não |
+| `07c-sx3-campos-ibs-cbs` | Campos de IBS/CBS criados na SD1/SD2/SFT e no Configurador | não |
+| `07d-tamanho-dos-campos` | Tamanho declarado vs. gravado de `F2B_TRIB` e `F2D_TRIB` | não |
+| `07e-comparacao-exata` | A comparação exata casa, ou só com `TRIM`? Prova o espaço à direita | não |
+| `08a-sx2-modo-acesso` | Modo de acesso (`X2_MODO`) das tabelas e o efeito no `xFilial()` | não |
+| `08b-filial-gravada` | Conteúdo real da coluna de filial em F2D, F2B, SFT e SF3 | não |
+| `08c-f2d-x-f2b-filial` | F2D e F2B conversam na mesma filial? | não |
+| **`09a-siglas-da-f2d`** | **Todas** as siglas que a F2D produz, com o valor de cada uma e se entra no arquivo. Não depende de literal nem de período | não |
+| `09b-docs-do-periodo` | Documentos do período com e sem IBS/CBS | não |
+
+### Ajustes
+
+Nota, série, tipo e `F2D_TABELA` já estão preenchidos. **A filial não está fixada** — as consultas a descobrem pela nota e a exibem na saída. Restam dois:
+
+- **Período** — em `06a`, `06d` e `09b`: troque as datas `'20261201'` e `'20261231'`.
+- **Sigla** — em `04b`, `09b`, `10b` e `10c`: os literais `'IBSEST'`, `'IBSMUN'` e `'CBSFED'` (defaults do `safxrtc.ch` v3). Se o `10a` mostrar outra coisa em `SIGLA_EM_USO`, substitua todas as ocorrências. Se o `.ch` compilado for o antigo de 53 linhas, use `'TR0002'`, `'TR0003'` e `'TR0001'`.
+
+As consultas `09a`, `11b` e `11c` **não usam literal de sigla** — servem de controle quando houver dúvida sobre qual sigla usar.
+
+Dialeto: Oracle (`NVL`, `COALESCE`, `LISTAGG`, `FETCH FIRST`). O `LISTAGG` está sempre fora de um `DISTINCT` interno, para rodar também em 12c (`LISTAGG(DISTINCT ...)` só existe a partir do 19c). `FETCH FIRST n ROWS ONLY` aparece em `05c` e `06d` e exige 12c — em versão anterior, troque por `ROWNUM <= n`. **Todas são somente leitura.**
+
+---
+
+## 2. Como interpretar o cruzamento das consultas
+
+| `11c` (sem sigla fixa) | `04b` (com sigla literal) | Diagnóstico |
+|---|---|---|
+| valor > 0 | zerado | **H1 ou H3** — a comparação com a sigla não casa. É cadastro/compilação, não dado. Compare o `SIGLA_USADA` da `11c` com o literal da `04b` |
+| valor > 0 | valor > 0 | O dado e a camada RTC estão certos → o zero vem da **zeragem por CST** (H4) ou da gravação do leiaute |
+| zerado | zerado | **A F2D não tem tributo para a nota** → apuração do Configurador não rodou (veja `11d`, `11e`, `10d`) |
+| sem linha alguma | sem linha | O elo quebrou antes → `FT_IDTRIB`, filial, `F2D_TABELA` ou `F2D_DTEXCL` (`11d`, `11e`, `06e`, `04a`) |
+
+---
+
+## 3. O que pode ser — hipóteses em ordem de probabilidade
+
+### 🔴 H1 — Os parâmetros `ZZ_TRIBSUF / ZZ_TRIBSMU / ZZ_TRIBCBS` guardam **código de regra**, não sigla
+
+O `qryTribItens()` traduz `F2D_TRIB` em **sigla** do tributo (via `F2B_REGRA` → `F2B_TRIB`) — conceito importado do `ERBFIS01.prw`, em [DHLSafxRtc.prw:229-241](../__Pablo%20Regis/Mastersaf_DW_v3/fontes/DHLSafxRtc.prw#L229-L241). Mas a comparação do nível externo continua sendo contra o **conteúdo do parâmetro** ([DHLSafxRtc.prw:210-225](../__Pablo%20Regis/Mastersaf_DW_v3/fontes/DHLSafxRtc.prw#L210-L225)):
+
+```sql
+MAX(CASE WHEN RTCX.TRIB = '<conteúdo de ZZ_TRIBSUF>' THEN RTCX.BASE ELSE 0 END)
+```
+
+Se o SX6 tiver `TR0002 / TR0003 / TR0001` — default do `.ch` antigo, e o que o [DHLIdManager.prw:261-263](../PROTHEUS/Producao/Controle_de_ID_Good-Bad/DHLIdManager.prw#L261-L263) usa em produção — a comparação vira `'IBSEST' = 'TR0002'` e **nunca casa**: base, alíquota, valor e CST de IBS-UF, IBS-MUN e CBS saem zero em 100% dos itens, sem erro e sem log de falha.
+
+Três situações diferentes no `GetNewPar()`, que a consulta `11a` separa:
+
+| Situação | Comportamento |
+|---|---|
+| parâmetro **não existe** no SX6 | vale o **default compilado** no `safxrtc.ch` |
+| parâmetro existe com conteúdo | vale o conteúdo, qualquer que seja |
+| parâmetro existe **vazio** | vale o vazio — e **nada casa** |
+
+**Confirmar:** `10a` (ou `11a`) → `10b` (H1–H3) → `01a` e `02d`
+**Corrigir:** `ZZ_TRIBSUF = IBSEST`, `ZZ_TRIBSMU = IBSMUN`, `ZZ_TRIBCBS = CBSFED`
+
+---
+
+### 🔴 H2 — Está compilada a versão de 15/12, não a correção de 18/12 — ou os includes são de outra árvore
+
+Quatro árvores divergentes dos mesmos cinco fontes:
+
+| Árvore | `DHLSafxRtc` | `SAFX3007MSDW` | `ProcMsaDW` integrado? | `safxrtc.ch` |
+|---|---|---|---|---|
+| `PROTHEUS/Producao/Mastersaf_DW/` | 276 | 647 | ❌ sem `S3007` | 53 linhas, `TR0002/TR0003/TR0001` |
+| `Projeto_Reforma_Trib_Jonatas/` | 276 | 647 | — | 53 linhas, `TR0002/...` |
+| **`Projeto_Reforma_Trib_Jonatas_V3/`** (15/12) | **313** | **647** | ✅ **sim** (`S3007 = 14`) | 53 linhas, `TR0002/...` |
+| **`__Pablo Regis/Mastersaf_DW_v3/`** (18/12) | **503** | **1045** | ❌ não tem o fonte | **149 linhas, `IBSEST/IBSMUN/CBSFED`** ✅ |
+
+O problema está na combinação: **a única árvore com a integração no `ProcMsaDW` (Jonatas_V3, de 15/12) é a que carrega os fontes e os includes antigos.** O pacote de 18/12 vive isolado em `__Pablo Regis/Mastersaf_DW_v3/` e não tem `ProcMsaDW.prw` nem `safx.ch`.
+
+Defines que **só** existem no `safxrtc.ch` de 149 linhas: `RTC_F2B_VIGENTE`, `RTC_CST_SEM_BASE`, `RTC_CST_OUTRO_GRP`, `RTC_FLD_CSTXML`, `RTC_COL_CSTXML`, `RTC_COL_UMCOM`, `RTC_COL_UMNFE`, `RTC_COL_SEGUM`, `RTC_COL_FORMUL`, `RTC_COL_CHVREF`, `RTC_PAR_TOTNOTA`. (O `__Pablo Regis/Include/safxrtc.ch`, de 77 linhas, é intermediário: já tem os defaults em sigla e o `RTC_TRIB_NAOCFG`, mas **nenhum** dos defines de CST nem as colunas auxiliares.)
+
+Consequência prática:
+
+- fonte de 18/12 + include de 53 ou 77 linhas → **não compila** (define inexistente);
+- fontes de 15/12 → volta o comportamento da validação de 15/12 (base dobrada, CST `@`), não o zero;
+- misturar fontes de uma árvore com includes de outra → imprevisível.
+
+**Confirmar:**
+
+1. qual diretório de includes o TOTVS Language Server usa (`.vscode/`), e se o `safxrtc.ch` de lá tem 149 linhas;
+2. qual árvore de `.prw` foi compilada por último;
+3. **o log de abertura** `[SAFX3007] Siglas de tributo (F2D_TRIB via F2B_REGRA): IBS-UF=... IBS-MUN=... CBS=...` — imprime exatamente o que a rotina resolveu. É a prova mais rápida de H1 **e** H2 juntas.
+
+> **Processo:** pela regra de espelho do projeto, `PROTHEUS/` é a origem e `__Pablo Regis/` o espelho — aqui está invertido, com o espelho 227 linhas à frente. Antes de compilar, consolidar: fontes de `__Pablo Regis/Mastersaf_DW_v3/fontes/` + `ProcMsaDW.prw` e `safx.ch` de `Projeto_Reforma_Trib_Jonatas_V3/` + includes de `__Pablo Regis/Mastersaf_DW_v3/includes/`, tudo para `PROTHEUS/`, e só então replicar. Ordem de compilação no `LEIAME.md` do pacote v3, §1.
+
+---
+
+### 🟠 H3 — Espaço à direita em `F2B_TRIB` (comparação contra literal)
+
+O fonte compara `RTCX.TRIB = 'IBSEST'` sem `TRIM` nos dois lados. Em Oracle, coluna `VARCHAR2` contra literal usa comparação **não-preenchida**: se o Protheus gravou `'IBSEST    '`, a igualdade com `'IBSEST'` é **falsa**.
+
+O `ERBFIS01.prw` faz a mesma comparação e funciona em produção, o que sugere `F2B_TRIB` de tamanho 6 — mas isso precisa ser medido, não presumido.
+
+**Confirmar:** `10b` (H4), `07d` e `07e`; a coluna `TAM_GRAVADO` vs. `TAM_CONTEUDO` da `11b`
+**Corrigir, se confirmado:** `TRIM()` na subconsulta da F2B e na comparação externa do `qryTribItens()`.
+
+---
+
+### 🟠 H4 — O CST está zerando valores legítimos (`cstSemBase`)
+
+A correção de 18/12 passou a **zerar base, alíquota e valor de IBS/CBS** quando o CST dispensa o grupo `gIBSCBS` — CST **400, 410 e 820** (`RTC_CST_SEM_BASE`, [DHLSafxRtc.prw:419-431](../__Pablo%20Regis/Mastersaf_DW_v3/fontes/DHLSafxRtc.prw#L419-L431)). Correto pela NT 2025.002.
+
+**Mas se o CST que chega estiver errado, a rotina zera tributo que existe.** É o cenário clássico de "parou de gerar": antes saía valor (errado), depois sai zero. Três origens:
+
+1. `CJ3_CST` gravado como 410 em item tributado;
+2. CJ3 sem registro para a linha da F2D → `cstEfetivo()` cai no fallback `D1_ZZCSTIB` — **que só existe na entrada**. Nesta nota, que é **saída**, não há fallback: o CST sai em branco;
+3. CST **divergindo entre as siglas** do mesmo item → `cstEfetivo()` devolve **vazio de propósito**, e o campo 37 do cabeçalho sai em branco.
+
+CST **620, 800, 810 e 811** (`RTC_CST_OUTRO_GRP`) **não são exportados** por decisão de projeto (PEND-16 / PEND-23) — o item só vai para o log de conferência.
+
+**Confirmar:** `05e` (item a item da nota, com o efeito de cada CST), `05b` e `05c`
+
+---
+
+### 🟡 H5 — `ZZ_SFXCCLT` vazio → `cClassTrib` em branco
+
+Posições 28 (SAFX3008) e 38 (SAFX3007) saem em branco enquanto o parâmetro não apontar o campo da CJ3 que guarda o `cClassTrib`. O fonte só aceita nome que comece por `CJ3_` e exista no SX3 (whitelist pelo dicionário, CA2050) — [DHLSafxRtc.prw:104-110](../__Pablo%20Regis/Mastersaf_DW_v3/fontes/DHLSafxRtc.prw#L104-L110).
+
+**É parametrização, não defeito** — mas é crítica certa na importação (913268 e equivalente no item), e sem `cClassTrib` **a 3008 não escritura**.
+
+**Confirmar:** `07a` e `07b` levantam os candidatos; `10b` (H9) dá o veredito.
+
+---
+
+### 🟡 H6 — `FT_IDTRIB` em branco no item
+
+Todo o bloco da Reforma entra por `LEFT JOIN ... ON RTC.IDREL = SFT.FT_IDTRIB` ([SAFX3007MSDW.prw:735-736](../__Pablo%20Regis/Mastersaf_DW_v3/fontes/SAFX3007MSDW.prw#L735-L736)). Item sem `FT_IDTRIB` não casa, o `COALESCE` do `colTribSelect()` devolve `0`/`' '` e **o item sai inteiro zerado sem nenhum erro** — nem aparece no log de conferência como falha.
+
+**Confirmar:** `06e` (a nota), `06a` e `06d`; `10b` (H11)
+
+---
+
+### 🟡 H7 — `F2D_TABELA` ou `F2D_DTEXCL` matando o filtro
+
+A rotina filtra `F2D_TABELA = 'SD2'` na saída e `F2D_DTEXCL = ' '`. Se a apuração foi refeita e as linhas antigas ficaram com data de exclusão sem que novas fossem gravadas, o resultado é zero no arquivo. A `11e` ainda checa se a nota está gravada como `SD1` em vez de `SD2`.
+
+**Confirmar:** `11d`, `11e`, `06b` e `06c`
+
+---
+
+### 🟡 H8 — `F2B_ALTERA = '2'` não existe nesta base
+
+O nível 1 do `COALESCE` filtra `F2B_ALTERA = '2'` (registro vigente, `RTC_F2B_VIGENTE`, critério do `ERBFIS01`). Sem essa marcação, o nível 1 nunca resolve e a tradução cai no nível 2 — **sem filtro de vigência**, que escolhe a maior sigla em ordem alfabética (`IBSMUN > IBSEST > CBSFED`) e produzia a base dobrada de 15/12/2026.
+
+Não zera o arquivo: classifica no tributo errado — base dobrada em um, zerada em outro.
+
+**Confirmar:** `02a`, `02c`, coluna `NIVEL` da `03a`, colunas `SIGLA_*` da `11b`; `10b` (H5)
+
+---
+
+### 🟢 H9 — `xFilial()` divergindo do que está gravado
+
+`F2D`, `F2B` e `SFT` são filtradas por `xFilial()`, que devolve **branco** para tabela compartilhada (`X2_MODO = 'C'`) e a filial corrente para exclusiva (`'E'`). Divergência entre o modo do SX2 e o conteúdo gravado zera o filtro silenciosamente.
+
+`F2D` e `F2B` usam `xFilial()` **separados** (`cFilF2D` e `cFilF2B`, [DHLSafxRtc.prw:186-187](../__Pablo%20Regis/Mastersaf_DW_v3/fontes/DHLSafxRtc.prw#L186-L187)) — se os modos divergirem, a tradução regra→sigla não acha nada. A coluna `SIGLA_SEM_FILIAL` da `11b` isola exatamente isso: se ela trouxer a sigla e `SIGLA_QUALQUER` vier nula, o problema **é** a filial.
+
+**Confirmar:** grupo `08`, em especial `08c`
+
+---
+
+### 🟢 H10 — Imposto Seletivo: comportamento esperado, não defeito
+
+`ZZ_TRIBSEL` vazio faz `::cTribIS` virar a sentinela `<NAOCFG>` ([DHLSafxRtc.prw:95-99](../__Pablo%20Regis/Mastersaf_DW_v3/fontes/DHLSafxRtc.prw#L95-L99)), e os campos de IS saem **zerados de propósito**. Isso corrigiu o achado ACH-02 (com parâmetro vazio, `TRIB = ''` capturaria toda linha da F2D com tributo em branco como IS). **Não mexer** enquanto a sigla do IS não for confirmada pelo fiscal.
+
+---
+
+## 4. O que já estava em aberto por projeto (não é defeito)
+
+Registrado em `plan/conformidade-leiaute-safx3007-3008-1.md` e no `LEIAME.md` do pacote v3:
+
+- Redução de base, diferimento e crédito presumido de IBS-UF/IBS-MUN/CBS — **18 posições zeradas** por falta de campo confirmado no dicionário (PEND-01, `notFieldRequired()`);
+- Blocos sem origem na F2D: tributação regular, monofasia, compras governamentais, estorno, antecipação, cashback e ALC/ZFM;
+- Posição 130 (`VLR_TOT_NF_IBS_CBS_IS`) — decisão fiscal pendente sobre `ZZ_SFX3TOT` (PEND-18);
+- ACH-01 do plano (`U_SAFX3007MSDW()` inalcançável) **já foi resolvido** — a integração existe em `Projeto_Reforma_Trib_Jonatas_V3/.../ProcMsaDW.prw` (checkbox na linha 139, `S3007 = 14` no `safx.ch`, chamada na linha 377), mas **ainda não foi replicada** para `PROTHEUS/Producao/Mastersaf_DW/ProcMsaDW.prw`, que continua com 13 interfaces. Ver H2.

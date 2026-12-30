@@ -1,0 +1,97 @@
+SELECT 'A - itens da nota na SFT'                                    AS TESTE,
+       COUNT(*)                                                      AS QT
+  FROM SFT100 S
+ WHERE S.FT_NFISCAL = '000038889'
+   AND S.FT_SERIE   = '101'
+   AND S.D_E_L_E_T_ = ' '
+UNION ALL
+SELECT 'B - idem, so TIPOMOV S',
+       COUNT(*)
+  FROM SFT100 S
+ WHERE S.FT_NFISCAL = '000038889'
+   AND S.FT_SERIE   = '101'
+   AND S.FT_TIPOMOV = 'S'
+   AND S.D_E_L_E_T_ = ' '
+UNION ALL
+SELECT 'C - idem, com FT_IDTRIB preenchido',
+       COUNT(*)
+  FROM SFT100 S
+ WHERE S.FT_NFISCAL = '000038889'
+   AND S.FT_SERIE   = '101'
+   AND S.FT_TIPOMOV = 'S'
+   AND TRIM(S.FT_IDTRIB) IS NOT NULL
+   AND S.D_E_L_E_T_ = ' '
+UNION ALL
+SELECT 'D - join EXATO, como o fonte faz',
+       COUNT(*)
+  FROM SFT100 S
+ INNER JOIN F2D100 F ON F.F2D_IDREL = S.FT_IDTRIB
+ WHERE S.FT_NFISCAL = '000038889'
+   AND S.FT_SERIE   = '101'
+   AND S.FT_TIPOMOV = 'S'
+   AND TRIM(S.FT_IDTRIB) IS NOT NULL
+   AND S.D_E_L_E_T_ = ' '
+   AND F.D_E_L_E_T_ = ' '
+UNION ALL
+SELECT 'E - join com TRIM nos dois lados',
+       COUNT(*)
+  FROM SFT100 S
+ INNER JOIN F2D100 F ON TRIM(F.F2D_IDREL) = TRIM(S.FT_IDTRIB)
+ WHERE S.FT_NFISCAL = '000038889'
+   AND S.FT_SERIE   = '101'
+   AND S.FT_TIPOMOV = 'S'
+   AND TRIM(S.FT_IDTRIB) IS NOT NULL
+   AND S.D_E_L_E_T_ = ' '
+   AND F.D_E_L_E_T_ = ' '
+UNION ALL
+SELECT 'F - join com TRIM e UPPER',
+       COUNT(*)
+  FROM SFT100 S
+ INNER JOIN F2D100 F ON UPPER(TRIM(F.F2D_IDREL)) = UPPER(TRIM(S.FT_IDTRIB))
+ WHERE S.FT_NFISCAL = '000038889'
+   AND S.FT_SERIE   = '101'
+   AND S.FT_TIPOMOV = 'S'
+   AND TRIM(S.FT_IDTRIB) IS NOT NULL
+   AND S.D_E_L_E_T_ = ' '
+   AND F.D_E_L_E_T_ = ' '
+UNION ALL
+SELECT 'G - E + filial igual, como o fonte faz',
+       COUNT(*)
+  FROM SFT100 S
+ INNER JOIN F2D100 F ON TRIM(F.F2D_IDREL) = TRIM(S.FT_IDTRIB)
+                    AND F.F2D_FILIAL = S.FT_FILIAL
+ WHERE S.FT_NFISCAL = '000038889'
+   AND S.FT_SERIE   = '101'
+   AND S.FT_TIPOMOV = 'S'
+   AND TRIM(S.FT_IDTRIB) IS NOT NULL
+   AND S.D_E_L_E_T_ = ' '
+   AND F.D_E_L_E_T_ = ' '
+UNION ALL
+SELECT 'H - G + F2D_TABELA SD2',
+       COUNT(*)
+  FROM SFT100 S
+ INNER JOIN F2D100 F ON TRIM(F.F2D_IDREL) = TRIM(S.FT_IDTRIB)
+                    AND F.F2D_FILIAL = S.FT_FILIAL
+                    AND F.F2D_TABELA = 'SD2'
+ WHERE S.FT_NFISCAL = '000038889'
+   AND S.FT_SERIE   = '101'
+   AND S.FT_TIPOMOV = 'S'
+   AND TRIM(S.FT_IDTRIB) IS NOT NULL
+   AND S.D_E_L_E_T_ = ' '
+   AND F.D_E_L_E_T_ = ' '
+UNION ALL
+SELECT 'I - H + F2D_DTEXCL em branco',
+       COUNT(*)
+  FROM SFT100 S
+ INNER JOIN F2D100 F ON TRIM(F.F2D_IDREL) = TRIM(S.FT_IDTRIB)
+                    AND F.F2D_FILIAL = S.FT_FILIAL
+                    AND F.F2D_TABELA = 'SD2'
+                    AND F.F2D_DTEXCL = ' '
+ WHERE S.FT_NFISCAL = '000038889'
+   AND S.FT_SERIE   = '101'
+   AND S.FT_TIPOMOV = 'S'
+   AND TRIM(S.FT_IDTRIB) IS NOT NULL
+   AND S.D_E_L_E_T_ = ' '
+   AND F.D_E_L_E_T_ = ' '
+ ORDER BY 1
+;

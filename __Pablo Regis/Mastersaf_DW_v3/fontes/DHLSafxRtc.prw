@@ -43,6 +43,11 @@ plan/achados-pasta-pablo-regis-sft-sf3-1.md (achado ACH-01).
          base de tributo deixou de ser somada (MAX no lugar de SUM), a
          traducao de regra em sigla passou a priorizar a F2B vigente
          (F2B_ALTERA) e entraram as regras de CST sem grupo gIBSCBS
+@history 24/12/2026, Pablo Regis, correcao da validacao de 23/12/2026: CST e
+         cClassTrib passaram a sair por colApurado(), que prefere a linha da
+         F2D que apurou. Com MAX, o item que tinha duas linhas por sigla (uma
+         zerada com CST 410 e outra com valor e CST 000) elegia o 410 por
+         ordem de texto e cstSemBase() zerava o tributo apurado
 /*/
 user function _SafxRtc;return
 
@@ -58,6 +63,7 @@ class DHLSafxRtc
 	method newDHLSafxRtc() constructor
 
 	method qryTribItens(cTipoMov,cDoc,cSer,cCod,cLoja)
+	method colApurado(cCond,cColuna)
 	method colTribSelect(cAlias)
 	method hasTribIS()
 	method hasClassTrib()
@@ -168,6 +174,11 @@ mesmo tributo no mesmo item carregam a mesma base, nao metades dela. Somar
 dobra a base sem dobrar o valor. Somente VALOR soma, porque ai sim duas linhas
 do mesmo tributo representam parcelas distintas do que foi apurado.
 
+CST e cClassTrib NAO usam MAX: saem por colApurado(), que prefere a linha que
+efetivamente apurou. Duas linhas da mesma sigla no mesmo item - uma zerada com
+CST 410 e outra com valor e CST 000 - faziam o MAX eleger '410' por ordem de
+texto, e cstSemBase() zerava um tributo que tinha valor. Ver colApurado().
+
 @type   method
 @author Pablo Regis
 @since  23/11/2026
@@ -210,22 +221,22 @@ method qryTribItens(cTipoMov,cDoc,cSer,cCod,cLoja) class DHLSafxRtc
 	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribUF+"'  THEN RTCX.BASE  ELSE 0   END) "+RTC_COL_BAS_UF+", "
 	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribUF+"'  THEN RTCX.ALIQ  ELSE 0   END) "+RTC_COL_ALQ_UF+", "
 	cQry += "          SUM(CASE WHEN RTCX.TRIB = '"+::cTribUF+"'  THEN RTCX.VALOR ELSE 0   END) "+RTC_COL_VLR_UF+", "
-	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribUF+"'  THEN RTCX.CST   ELSE ' ' END) "+RTC_COL_CST_UF+", "
+	cQry += "          "+::colApurado("RTCX.TRIB = '"+::cTribUF+"'", "CST")+" "+RTC_COL_CST_UF+", "
 	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribMun+"' THEN RTCX.BASE  ELSE 0   END) "+RTC_COL_BAS_MU+", "
 	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribMun+"' THEN RTCX.ALIQ  ELSE 0   END) "+RTC_COL_ALQ_MU+", "
 	cQry += "          SUM(CASE WHEN RTCX.TRIB = '"+::cTribMun+"' THEN RTCX.VALOR ELSE 0   END) "+RTC_COL_VLR_MU+", "
-	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribMun+"' THEN RTCX.CST   ELSE ' ' END) "+RTC_COL_CST_MU+", "
+	cQry += "          "+::colApurado("RTCX.TRIB = '"+::cTribMun+"'", "CST")+" "+RTC_COL_CST_MU+", "
 	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribCBS+"' THEN RTCX.BASE  ELSE 0   END) "+RTC_COL_BAS_CB+", "
 	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribCBS+"' THEN RTCX.ALIQ  ELSE 0   END) "+RTC_COL_ALQ_CB+", "
 	cQry += "          SUM(CASE WHEN RTCX.TRIB = '"+::cTribCBS+"' THEN RTCX.VALOR ELSE 0   END) "+RTC_COL_VLR_CB+", "
-	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribCBS+"' THEN RTCX.CST   ELSE ' ' END) "+RTC_COL_CST_CB+", "
+	cQry += "          "+::colApurado("RTCX.TRIB = '"+::cTribCBS+"'", "CST")+" "+RTC_COL_CST_CB+", "
 	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribIS+"'  THEN RTCX.BASE  ELSE 0   END) "+RTC_COL_BAS_IS+", "
 	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribIS+"'  THEN RTCX.ALIQ  ELSE 0   END) "+RTC_COL_ALQ_IS+", "
 	cQry += "          SUM(CASE WHEN RTCX.TRIB = '"+::cTribIS+"'  THEN RTCX.VALOR ELSE 0   END) "+RTC_COL_VLR_IS+", "
-	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribIS+"'  THEN RTCX.CST   ELSE ' ' END) "+RTC_COL_CST_IS+", "
-	cQry += "          MAX(CASE WHEN RTCX.TRIB IN ('"+::cTribUF+"','"+::cTribMun+"','"+::cTribCBS+"') "
-	cQry += "                    THEN RTCX.CLSTRIB ELSE ' ' END) "+RTC_COL_CLS_IC+", "
-	cQry += "          MAX(CASE WHEN RTCX.TRIB = '"+::cTribIS+"'  THEN RTCX.CLSTRIB ELSE ' ' END) "+RTC_COL_CLS_IS+" "
+	cQry += "          "+::colApurado("RTCX.TRIB = '"+::cTribIS+"'", "CST")+" "+RTC_COL_CST_IS+", "
+	cQry += "          "+::colApurado("RTCX.TRIB IN ('"+::cTribUF+"','"+::cTribMun+"','"+::cTribCBS+"')",;
+	                                  "CLSTRIB")+" "+RTC_COL_CLS_IC+", "
+	cQry += "          "+::colApurado("RTCX.TRIB = '"+::cTribIS+"'", "CLSTRIB")+" "+RTC_COL_CLS_IS+" "
 	cQry += "   FROM ( SELECT F2D.F2D_IDREL IDREL, "
 	cQry += "                 COALESCE( (SELECT MAX(F2BV.F2B_TRIB) "
 	cQry += "                              FROM "+RetSqlName("F2B")+" F2BV "
@@ -264,6 +275,65 @@ method qryTribItens(cTipoMov,cDoc,cSer,cCod,cLoja) class DHLSafxRtc
 	cQry += "   GROUP BY RTCX.IDREL ) "
 
 return cQry
+
+/*/{Protheus.doc} colApurado
+Fragmento SQL que resolve uma coluna DESCRITIVA do tributo (CST ou cClassTrib)
+dando preferencia a linha da F2D que efetivamente apurou.
+
+O PROBLEMA QUE ESTE METODO RESOLVE
+----------------------------------
+O Configurador grava MAIS DE UMA linha da F2D para a mesma sigla no mesmo item:
+uma pela parcela nao tributada, com aliquota e valor zerados e CST sem base
+(400 / 410 / 820), e outra pela parcela apurada, com aliquota, valor e CST de
+tributacao (000). Exemplo real da validacao de 23/12/2026, item com base
+874,04 na filial 156PKG015642:
+
+  TRIB=CBSFED  ALIQ=10,40  VALOR=90,90  CST=000
+  TRIB=CBSFED  ALIQ= 0,00  VALOR= 0,00  CST=410
+
+Com MAX simples o CST do item virava '410', porque '410' > '000' em ordem de
+texto. Dai cstSemBase() dava verdadeiro e a rotina ZERAVA base, aliquota e
+valor de um tributo que tinha R$ 90,90 apurados - perda silenciosa de credito,
+sem erro e sem log.
+
+Base, aliquota e valor nao sofriam: MAX acerta a base e a aliquota (a linha
+zerada perde) e SUM acerta o valor. So a coluna descritiva errava, e era ela
+que mandava zerar o resto.
+
+A REGRA
+-------
+  1. vale o conteudo das linhas que apuraram (VALOR <> 0 ou ALIQ <> 0);
+  2. nao havendo nenhuma, vale o conteudo de qualquer linha da sigla - e ai o
+     CST sem base esta correto, porque o item realmente nao tem o que informar;
+  3. nao havendo conteudo, branco.
+
+O NULLIF(RTRIM(...), '') converte "so espacos" em nulo para que o COALESCE
+caia para o proximo nivel. Em Oracle o RTRIM de brancos ja devolve nulo; o
+NULLIF mantem o mesmo comportamento nos demais bancos, onde devolveria string
+vazia e venceria o COALESCE indevidamente.
+
+@type   method
+@author Pablo Regis
+@since  24/12/2026
+@param  cCond,   character, condicao que identifica a sigla no nivel interno
+@param  cColuna, character, coluna do nivel interno: "CST" ou "CLSTRIB"
+@return character, fragmento SQL da coluna agregada
+/*/
+method colApurado(cCond,cColuna) class DHLSafxRtc
+
+	local cSql := ""
+
+	default cCond   := ""
+	default cColuna := "CST"
+
+	cSql := " COALESCE( NULLIF(RTRIM(MAX(CASE WHEN "+cCond+" "+;
+	        "                         AND (RTCX.VALOR <> 0 OR RTCX.ALIQ <> 0) "+;
+	        "                        THEN RTCX."+cColuna+" ELSE ' ' END)), '') "+;
+	        "         , NULLIF(RTRIM(MAX(CASE WHEN "+cCond+" "+;
+	        "                        THEN RTCX."+cColuna+" ELSE ' ' END)), '') "+;
+	        "         , ' ' ) "
+
+return cSql
 
 /*/{Protheus.doc} colTribSelect
 Lista de colunas de tributo para a clausula SELECT de quem consome a tabela

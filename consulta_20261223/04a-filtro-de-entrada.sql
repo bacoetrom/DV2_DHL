@@ -1,0 +1,26 @@
+SELECT 'A - nfiscal'                     AS FILTRO,
+       COUNT(*)                          AS QT
+  FROM SFT100 WHERE FT_NFISCAL = '000038889' AND D_E_L_E_T_ = ' '
+UNION ALL
+SELECT 'B - + serie',   COUNT(*) FROM SFT100
+ WHERE FT_NFISCAL = '000038889' AND FT_SERIE = '101' AND D_E_L_E_T_ = ' '
+UNION ALL
+SELECT 'C - + tipomov S', COUNT(*) FROM SFT100
+ WHERE FT_NFISCAL = '000038889' AND FT_SERIE = '101'
+   AND FT_TIPOMOV = 'S' AND D_E_L_E_T_ = ' '
+UNION ALL
+SELECT 'D - + idtrib preenchido', COUNT(*) FROM SFT100
+ WHERE FT_NFISCAL = '000038889' AND FT_SERIE = '101'
+   AND FT_TIPOMOV = 'S' AND FT_IDTRIB <> ' ' AND D_E_L_E_T_ = ' '
+UNION ALL
+SELECT 'E - + tem F2D em SD2', COUNT(*) FROM SFT100 SFT
+ WHERE SFT.FT_NFISCAL = '000038889' AND SFT.FT_SERIE = '101'
+   AND SFT.FT_TIPOMOV = 'S' AND SFT.FT_IDTRIB <> ' ' AND SFT.D_E_L_E_T_ = ' '
+   AND EXISTS ( SELECT 1 FROM F2D100 F2D
+                 WHERE F2D.F2D_FILIAL = SFT.FT_FILIAL
+                   AND F2D.F2D_IDREL  = SFT.FT_IDTRIB
+                   AND F2D.F2D_TABELA = 'SD2'
+                   AND F2D.F2D_DTEXCL = ' '
+                   AND F2D.D_E_L_E_T_ = ' ' )
+ ORDER BY 1
+;

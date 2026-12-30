@@ -1,0 +1,27 @@
+SELECT SFT.FT_FILIAL,
+       SFT.FT_TIPOMOV,
+       SFT.FT_NFISCAL,
+       SFT.FT_SERIE,
+       SFT.FT_CLIEFOR,
+       SFT.FT_LOJA,
+       MIN(SFT.FT_EMISSAO)                                           AS EMISSAO,
+       COUNT(DISTINCT SFT.FT_ITEM)                                   AS QT_ITENS,
+       COUNT(F2D.F2D_ID)                                             AS QT_LINHAS_F2D,
+       SUM(F2D.F2D_VALOR)                                            AS VLR_TRIBUTO
+  FROM SFT100 SFT
+ INNER JOIN F2D100 F2D
+         ON F2D.F2D_FILIAL  = SFT.FT_FILIAL
+        AND F2D.F2D_IDREL   = SFT.FT_IDTRIB
+        AND F2D.F2D_TABELA  = 'SD2'
+        AND F2D.F2D_DTEXCL  = ' '
+        AND F2D.D_E_L_E_T_  = ' '
+ WHERE SFT.FT_TIPOMOV = 'S'
+   AND SFT.FT_EMISSAO >= '20261101'
+   AND TRIM(SFT.FT_IDTRIB) IS NOT NULL
+   AND SFT.D_E_L_E_T_ = ' '
+ GROUP BY SFT.FT_FILIAL, SFT.FT_TIPOMOV, SFT.FT_NFISCAL, SFT.FT_SERIE,
+          SFT.FT_CLIEFOR, SFT.FT_LOJA
+HAVING SUM(F2D.F2D_VALOR) > 0
+ ORDER BY MIN(SFT.FT_EMISSAO) DESC, SFT.FT_NFISCAL
+ FETCH FIRST 50 ROWS ONLY
+;
