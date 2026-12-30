@@ -26,6 +26,10 @@ Comece pelo grupo **11** e pelo **10a**. Os demais detalham a hipótese que acus
 | `11d-f2d-sem-filtro` | Se a 11b não achou F2D: procura pelo `IDREL` sem filtro de filial, tabela nem exclusão, e diz qual filtro derrubou | sim |
 | `11e-sd1-ou-sd2` | A nota está gravada na F2D como `SD1` em vez de `SD2`? | sim |
 | **`18-prova-do-cclasstrib`** | `CJ3_CST`, `CJ3_CCT` e o `cClassTrib` composto de 6 dígitos por item — prova da correção de 30/12 (H5) | sim |
+| **`19a-sft-x-sd2-idtrib`** | **H12.** Saídas do período em que `FT_IDTRIB` (SFT) ≠ `D2_IDTRIB` (SD2) ou o produto do item não bate — lista as notas com tributo trocado entre itens | não |
+| **`19b-sft-x-sd1-idtrib`** | O mesmo para as entradas (`SD1`) | não |
+| **`20-nota-item-a-item-x-tributo`** | Item a item de uma nota: `FT_ITEM`, produto, `FT_IDTRIB`, `D2_IDTRIB` e o que a rotina exporta (CST, cClassTrib, base, valores). **Trocar `'999999999'` / `'999'` pelo número e série da nota** (3 ocorrências) | sim |
+| **`21-linhas-da-f2d-por-item`** | **H13.** As linhas da F2D **com o número do item**: sigla, base, alíquota, valor, `CJ3_CST`, `CJ3_CCT` e qual nível de `colApurado()` elegeria cada uma, na regra de 24/12 e na de 30/12. É a prova do CST invertido. **Trocar `'999999999'` / `'999'`** | sim |
 | **`10a-sigla-em-uso`** | Qual sigla a rotina usa de verdade (reproduz o `GetNewPar()`). A coluna `SIGLA_EM_USO` é a resposta | não |
 | **`10b-veredito`** | As 11 hipóteses, uma linha cada, com veredito automático | não |
 | `10c-valor-descartado` | H7 — quanto de tributo a F2D tem que o arquivo não exporta | não |
@@ -188,6 +192,59 @@ O código inteiro só existe no cadastro do Configurador (`CJ2_CSTCCT`, FISA170)
 **Conferir:** `18-prova-do-cclasstrib` (traz `CST_CJ3`, `CCT_CJ3` e o código composto por item) e o log de abertura, que agora imprime `cClassTrib=CJ3_CST+CJ3_CCT`.
 
 ---
+
+### ✅ H13 — CST **invertido** entre item tributado e item imune — CORRIGIDA em 30/12/2026
+
+Sintoma: o `CST_IBS_CBS` do SAFX sai ao contrário do CST do XML — o item tributado exporta `410` (e, por tabela, base e valores zerados por `cstSemBase()`) e o item imune exporta `000`.
+
+**Causa confirmada pela `21` em 30/12/2026: o binário em produção é o de 18/12.** A F2D da nota tem, no item tributado, três linhas com valor (CST `000`, cClassTrib `000001`) e três **totalmente zeradas** (CST `410`, `410999`):
+
+```text
+TRIB=CBSFED  ALIQ=10,40  VALOR=56,55  CST=000  CCT=001   <- apurou
+TRIB=CBSFED  ALIQ= 0,00  VALOR= 0,00  CST=410  CCT=999   <- parcela nao tributada
+```
+
+Com `MAX` puro — a regra **anterior** a 24/12 — o CST do item vira `410`, porque `'410' > '000'` em ordem de texto, e o `cstSemBase()` zera base, alíquota e valor de um item que apurou. Com a regra de 24/12 esse item já sairia `000`: as linhas zeradas ficam de fora do nível 1. **Logo o arquivo foi gerado com o binário de 18/12 — a correção de 24/12 nunca foi compilada.**
+
+Confirmação independente: na planilha de conferência a `BC_IBS_CBS` do SAFX saiu `0,00` em **todos** os itens, inclusive nos imunes, cuja F2D tem base informativa de 83.000 e 2.200. Base zerada só ocorre com CST sem base — o arquivo exportou `410` em todos.
+
+**Endurecimento de 30/12 (não muda o resultado dessa nota).** A regra de 24/12 ainda decidia por `MAX` *dentro* do nível 1, e o nível 1 aceitava `ALIQ <> 0`. Onde a parcela não tributada carrega a **alíquota de referência** — configuração que existe, embora não seja a desta nota — as duas linhas voltam a disputar o `MAX` e o `410` ganha de novo. Por isso a alíquota saiu do critério (ter alíquota diz qual *seria* a conta; só o valor diz que a conta foi feita) e entrou o desempate pelo grupo do CST:
+
+| Nível | Critério | Por quê |
+|---|---|---|
+| 1 | apurou **valor** e o CST **tem** grupo gIBSCBS | se apurou valor, o CST não pode ser 400/410/820 — por definição eles não têm valor a informar |
+| 2 | apurou valor, qualquer CST | |
+| 3 | qualquer linha da sigla | sem valor nenhum, o CST sem base vence pelo `MAX` e está **correto** |
+| 4 | branco | |
+
+A lista de CST sem base vem do mesmo `RTC_CST_SEM_BASE` que o `cstSemBase()` consulta (`cstSemBaseSql()`), para que "qual CST vale" e "zerar ou não" nunca divirjam.
+
+**Conferir:** `21-linhas-da-f2d-por-item` — mostra as linhas da F2D **com o número do item** e qual nível elegeria cada uma, na regra antiga e na nova.
+
+### ⚪ H12 — CST e valores **trocados entre itens** — DESCARTADA na nota de 30/12/2026
+
+A `21` mostrou que a F2D ligada a cada `FT_IDTRIB` corresponde ao item certo: os tributados têm linha com valor e CST `000`, os imunes só têm `410`, exatamente como o XML. **Não há tributo de um item exportado em outro nesta nota** — a causa foi a H13. A análise abaixo fica registrada porque as consultas `19a`/`19b` continuam valendo para o dia em que a chave divergir de fato.
+
+Sintoma: na planilha de conferência, o `CST_IBS_CBS` do SAFX sai exatamente **ao contrário** do CST do XML — os itens tributados saem com o CST dos imunes e vice-versa, e por tabela a base e os valores saem zerados (`cstSemBase()` zera quem recebeu 400/410/820).
+
+**O que os fontes descartam.** Analisados `SAFX3007MSDW:openIten()`, `totRtc()`, `SAFX3008MSDW` e `DHLSafx3008:addLine()`:
+
+- a linha do item é montada **de uma única linha do cursor** — produto, CST, base e valores saem todos de `::getIten()` sobre o mesmo registro, então não há como o produto ser de um item e o tributo de outro *dentro* da rotina;
+- o laço do 3008 é `goTop()` → `addLine()` → `skip()`, sem reposicionamento no meio; `totRtc()` devolve o cursor ao topo antes de sair;
+- o `LEFT JOIN` é por igualdade exata de GUID (`RTC.IDREL = SFT.FT_IDTRIB`) e a tabela derivada é `GROUP BY IDREL` — junção por chave exata não permuta nada;
+- a ordem do arquivo é `ORDER BY SFT.FT_ITEM`, e o número do item exportado (posição 15) é o próprio `FT_ITEM`.
+
+**Portanto a troca não nasce no código: nasce na chave.** São duas origens possíveis, e as consultas `19a`/`19b` separam as duas:
+
+| Resultado da `19a`/`19b` | Significado |
+|---|---|
+| `IDTRIB DIVERGE` | o `FT_IDTRIB` da SFT aponta o tributo de outro item. O XML é montado a partir do `D2_IDTRIB`/`D1_IDTRIB` da SD2/SD1 (`nfesefaz.prw:3503` → `aProd[57]` → `cDocItemId`), e a SAFX3007/3008 usa o `FT_IDTRIB` da SFT — duas chaves para a mesma coisa |
+| `PRODUTO DIVERGE` | a numeração do item na SFT não corresponde à da SD1/SD2; aí a comparação por número de item com o XML é que está desalinhada, e as colunas auxiliares (unidade, CST do XML) também estariam erradas |
+| nenhuma linha | as chaves batem, e a divergência é entre o que o **Configurador apurou** e o que o **XML transmitiu** — nota retributada/reprocessada depois da emissão. Aí o conserto é fiscal, não de exportação |
+
+> Nenhuma das consultas anteriores enxergava isso: da `03a` à `18`, **todas** são chaveadas por `IDREL` (GUID) e nenhuma traz o `FT_ITEM`. Por isso o alinhamento item ↔ tributo nunca apareceu no diagnóstico de 23/12.
+
+**Se a `19a`/`19b` acusar `IDTRIB DIVERGE`**, a correção no fonte é trocar a chave da junção pelo `D1_IDTRIB`/`D2_IDTRIB` do item (a mesma que o XML usa), mantendo `FT_IDTRIB` como *fallback* para documento sem SD1/SD2 — não é remendo: é passar a ler o tributo da mesma origem que a NF-e leu.
 
 ### 🟡 H6 — `FT_IDTRIB` em branco no item
 

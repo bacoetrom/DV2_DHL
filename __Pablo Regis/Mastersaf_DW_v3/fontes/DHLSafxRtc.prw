@@ -43,6 +43,10 @@ plan/achados-pasta-pablo-regis-sft-sf3-1.md (achado ACH-01).
          base de tributo deixou de ser somada (MAX no lugar de SUM), a
          traducao de regra em sigla passou a priorizar a F2B vigente
          (F2B_ALTERA) e entraram as regras de CST sem grupo gIBSCBS
+@history 30/12/2026, Pablo Regis, colApurado() endurecido: a aliquota saiu do
+         criterio - aliquota de referencia nao e apuracao - e entrou o
+         desempate pelo grupo do CST, para que o MAX nunca mais eleja um CST
+         sem base em linha que apurou valor
 @history 30/12/2026, Pablo Regis, o cClassTrib deixou de depender do parametro
          ZZ_SFXCCLT: a CJ3 guarda o codigo em DOIS campos (CJ3_CST, os tres
          primeiros digitos, e CJ3_CCT, os tres ultimos) e a rotina passou a
@@ -71,6 +75,7 @@ class DHLSafxRtc
 
 	method qryTribItens(cTipoMov,cDoc,cSer,cCod,cLoja)
 	method colApurado(cCond,cColuna)
+	method cstSemBaseSql()
 	method colClasTrib(cAlias)
 	method colTribSelect(cAlias)
 	method fldInSx3(cField)
@@ -341,12 +346,43 @@ Base, aliquota e valor nao sofriam: MAX acerta a base e a aliquota (a linha
 zerada perde) e SUM acerta o valor. So a coluna descritiva errava, e era ela
 que mandava zerar o resto.
 
+ONDE A REGRA DE 24/12 AINDA PODE ERRAR
+--------------------------------------
+A regra de 24/12 era "vale a linha que apurou (VALOR <> 0 OU ALIQ <> 0)", e o
+desempate DENTRO desse conjunto continuava sendo o MAX - ou seja, ordem de
+texto. Quando a parcela nao tributada carrega a ALIQUOTA DE REFERENCIA com
+valor zerado, as DUAS linhas da sigla entram no nivel 1 e o MAX elege '410' de
+novo:
+
+  TRIB=CBSFED  ALIQ=10,40  VALOR=90,90  CST=000   <- apurou
+  TRIB=CBSFED  ALIQ=10,40  VALOR= 0,00  CST=410   <- so a aliquota de referencia
+
+E no item SEM valor nenhum, se a linha de CST 000 tiver aliquota e a de 410
+nao, o nivel 1 elegeria '000' num item que nao tem IBS/CBS a informar.
+
+ALIQUOTA NAO E APURACAO. Ter aliquota diz qual seria a conta; so o VALOR diz
+que a conta foi feita. Por isso a aliquota saiu do criterio.
+
+Nota sobre a validacao de 30/12/2026: naquela nota as linhas nao tributadas
+estavam com aliquota E valor zerados, logo a regra de 24/12 ja bastaria - o CST
+invertido que apareceu veio de estar compilado o binario de 18/12, com MAX
+simples. O endurecimento abaixo e defesa para a configuracao em que a linha nao
+tributada traz aliquota, nao correcao daquele caso.
+
 A REGRA
 -------
-  1. vale o conteudo das linhas que apuraram (VALOR <> 0 ou ALIQ <> 0);
-  2. nao havendo nenhuma, vale o conteudo de qualquer linha da sigla - e ai o
-     CST sem base esta correto, porque o item realmente nao tem o que informar;
-  3. nao havendo conteudo, branco.
+  1. vale a linha que apurou VALOR e cujo CST tem grupo gIBSCBS. Esse e o
+     desempate que faltava: se apurou valor, o CST NAO pode ser um CST sem base
+     - 400, 410 e 820 nao tem valor a informar, por definicao da NT 2025.002;
+  2. nao havendo, vale a linha que apurou valor, qualquer que seja o CST;
+  3. nao havendo valor em nenhuma linha, vale qualquer linha da sigla - e ai o
+     CST sem base vence pelo MAX e esta CORRETO, porque o item realmente nao
+     tem IBS/CBS a informar;
+  4. nao havendo conteudo, branco.
+
+O nivel 1 usa a mesma lista de RTC_CST_SEM_BASE que cstSemBase() consulta, por
+cstSemBaseSql(), para que a decisao de "qual CST vale" e a de "zerar ou nao"
+nunca divirjam.
 
 O NULLIF(RTRIM(...), '') converte "so espacos" em nulo para que o COALESCE
 caia para o proximo nivel. Em Oracle o RTRIM de brancos ja devolve nulo; o
@@ -356,6 +392,8 @@ vazia e venceria o COALESCE indevidamente.
 @type   method
 @author Pablo Regis
 @since  24/12/2026
+@history 30/12/2026, Pablo Regis, a aliquota saiu do criterio e entrou o
+         desempate pelo grupo do CST - correcao do CST invertido entre itens
 @param  cCond,   character, condicao que identifica a sigla no nivel interno
 @param  cColuna, character, coluna do nivel interno: "CST" ou "CLSTRIB"
 @return character, fragmento SQL da coluna agregada
@@ -368,13 +406,61 @@ method colApurado(cCond,cColuna) class DHLSafxRtc
 	default cColuna := "CST"
 
 	cSql := " COALESCE( NULLIF(RTRIM(MAX(CASE WHEN "+cCond+" "+;
-	        "                         AND (RTCX.VALOR <> 0 OR RTCX.ALIQ <> 0) "+;
+	        "                         AND RTCX.VALOR <> 0 "+;
+	        "                         AND RTRIM(RTCX.CST) NOT IN ("+::cstSemBaseSql()+") "+;
+	        "                        THEN RTCX."+cColuna+" ELSE ' ' END)), '') "+;
+	        "         , NULLIF(RTRIM(MAX(CASE WHEN "+cCond+" "+;
+	        "                         AND RTCX.VALOR <> 0 "+;
 	        "                        THEN RTCX."+cColuna+" ELSE ' ' END)), '') "+;
 	        "         , NULLIF(RTRIM(MAX(CASE WHEN "+cCond+" "+;
 	        "                        THEN RTCX."+cColuna+" ELSE ' ' END)), '') "+;
 	        "         , ' ' ) "
 
 return cSql
+
+/*/{Protheus.doc} cstSemBaseSql
+Lista de CST sem grupo gIBSCBS no formato de clausula IN, a partir do mesmo
+define que cstSemBase() consulta (RTC_CST_SEM_BASE).
+
+Uma unica origem para as duas decisoes: a que escolhe o CST do item e a que
+zera base, aliquota e valor. Lista repetida em dois lugares e lista que um dia
+diverge.
+
+@type   method
+@author Pablo Regis
+@since  30/12/2026
+@return character, literais separados por virgula (ex.: '400','410','820')
+/*/
+method cstSemBaseSql() class DHLSafxRtc
+
+	local aCst := {}
+	local cIn  := ""
+	local cVal := ""
+	local nI   := 0
+
+	aCst := StrTokArr(RTC_CST_SEM_BASE, "|")
+
+	for nI := 1 to Len(aCst)
+
+		cVal := AllTrim(aCst[nI])
+
+		if Empty(cVal)
+			loop
+		endIf
+
+		if !Empty(cIn)
+			cIn += ","
+		endIf
+
+		cIn += "'" + cVal + "'"
+	next nI
+
+	// sem lista a clausula IN nao compila; a sentinela nao casa com nenhum CST
+	if Empty(cIn)
+		cIn := "'" + RTC_TRIB_NAOCFG + "'"
+	endIf
+
+return cIn
 
 /*/{Protheus.doc} colClasTrib
 Expressao SQL que monta o cClassTrib de SEIS digitos a partir da CJ3, para ser
