@@ -1,0 +1,22 @@
+-----> COMPILAR OS CÓDIGOS-FONTE DESSE DIRETÓRIO (MESCHIATTI) 
+
+MV_RESPTEC - Deletar o parâmetro
+ZZ_CLLTNEW - Definir os clientes para mensagem de lote nos dados adicionais do produto (codigo serapado por | ou * para todos clientes) (Definir o mesmo conteúdo da base TESTE na PRODUCÃO)
+
+### Diretórios dos códigos-fonte ajustados:
+D:\totvs\protheus\teste\Workspace_Protheus_Prd\PROTHEUS V12\Producao\NF_Cobertura\AGL\AglNfSelScr.prw
+D:\totvs\protheus\teste\Workspace_Protheus_Prd\PROTHEUS V12\Producao\NF_Cobertura_Saida\AglVincNFTer.prw
+D:\totvs\protheus\teste\Workspace_Protheus_Prd\PROTHEUS V12\Producao\WMS Dlx Lote\AglVNFTer.prw
+D:\totvs\protheus\teste\Workspace_Protheus_Prd\PROTHEUS V12\Producao\NF_Saida_e_Entrada_Automatica\Classes\DhlDisControl.prw
+D:\totvs\protheus\teste\Workspace_Protheus_Prd\PROTHEUS V12\Producao\NF_Cobertura\DisEstorClass.prw
+D:\totvs\protheus\teste\Workspace_Protheus_Prd\PROTHEUS V12\Producao\WMX_Dlx_Pfizer\DisInvReq.prw
+D:\totvs\protheus\teste\Workspace_Protheus_Prd\PROTHEUS V12\Producao\NF_Cobertura\DisNfSelScr.prw
+D:\totvs\protheus\teste\Workspace_Protheus_Prd\PROTHEUS V12\Producao\Pontos_de_Entrada\COM\MT100GRV_pe.prw
+D:\totvs\protheus\teste\Workspace_Protheus_Prd\PROTHEUS V12\Producao\Mastersaf_NFe\nfesefaz.prw
+D:\totvs\protheus\teste\Workspace_Protheus_Prd\PROTHEUS V12\Producao\NF_Cobertura\NfSelScr.prw
+D:\totvs\protheus\teste\Workspace_Protheus_Prd\PROTHEUS V12\Producao\Mastersaf_NFe\PE01NFESEFAZ.prw
+D:\totvs\protheus\teste\Workspace_Protheus_Prd\PROTHEUS V12\Includes\dhl.ch
+D:\totvs\protheus\teste\Workspace_Protheus_Prd\PROTHEUS V12\Producao\WMX_Dlx_Pfizer\DisASNConf.prw
+
+### Códigos-fonte criados (diretórios à definir):
+InfLotePrd.prw
