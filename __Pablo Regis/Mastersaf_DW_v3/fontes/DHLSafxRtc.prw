@@ -43,6 +43,12 @@ plan/achados-pasta-pablo-regis-sft-sf3-1.md (achado ACH-01).
          base de tributo deixou de ser somada (MAX no lugar de SUM), a
          traducao de regra em sigla passou a priorizar a F2B vigente
          (F2B_ALTERA) e entraram as regras de CST sem grupo gIBSCBS
+@history 30/12/2026, Pablo Regis, o cClassTrib deixou de depender do parametro
+         ZZ_SFXCCLT: a CJ3 guarda o codigo em DOIS campos (CJ3_CST, os tres
+         primeiros digitos, e CJ3_CCT, os tres ultimos) e a rotina passou a
+         compor os seis. Enquanto esperava um campo unico - que nao existe - o
+         parametro ficava vazio e as posicoes 28 (SAFX3008) e 38 (SAFX3007)
+         saiam em branco em toda nota, cancelada ou nao
 @history 24/12/2026, Pablo Regis, correcao da validacao de 23/12/2026: CST e
          cClassTrib passaram a sair por colApurado(), que prefere a linha da
          F2D que apurou. Com MAX, o item que tinha duas linhas por sigla (uma
@@ -58,13 +64,16 @@ class DHLSafxRtc
 	data cTribCBS  as String
 	data cTribIS   as String
 	data cFldCls   as String
+	data lClsFull  as Logical
 	data lCstXml   as Logical
 
 	method newDHLSafxRtc() constructor
 
 	method qryTribItens(cTipoMov,cDoc,cSer,cCod,cLoja)
 	method colApurado(cCond,cColuna)
+	method colClasTrib(cAlias)
 	method colTribSelect(cAlias)
+	method fldInSx3(cField)
 	method hasTribIS()
 	method hasClassTrib()
 	method hasCstXml()
@@ -77,9 +86,9 @@ class DHLSafxRtc
 endClass
 
 /*/{Protheus.doc} newDHLSafxRtc
-Construtor. Resolve por parametro os codigos de tributo do Configurador e o
-campo da CJ3 que guarda o cClassTrib, de modo que a definicao da area fiscal
-seja aplicada sem recompilar.
+Construtor. Resolve por parametro os codigos de tributo do Configurador, de
+modo que a definicao da area fiscal seja aplicada sem recompilar, e resolve
+pelo dicionario os campos da CJ3 que compoem o cClassTrib.
 
 @type   method
 @author Pablo Regis
@@ -104,15 +113,43 @@ method newDHLSafxRtc() class DHLSafxRtc
 		::cTribIS := RTC_TRIB_NAOCFG
 	endIf
 
-	// cClassTrib: o campo da CJ3 que o guarda nao esta confirmado no
-	// dicionario. Aceita somente nome de campo que exista no SX3 e pertenca
-	// a CJ3 - whitelist pelo dicionario, nao concatenacao livre (CA2050).
+	// cClassTrib: o codigo de classificacao tributaria tem SEIS digitos e a CJ3
+	// NAO o guarda em um campo so. Os tres primeiros digitos sao o proprio CST
+	// e ficam em CJ3_CST; os tres ultimos em CJ3_CCT ("CCT IBS/CBS"). O codigo
+	// completo existe no cadastro do Configurador (CJ2_CSTCCT), e os gatilhos da
+	// escrituracao o quebram nos dois campos do item.
+	//
+	// Por isso o default e a COMPOSICAO dos dois, e nao um campo unico: ate
+	// 30/12/2026 a rotina esperava que ZZ_SFXCCLT apontasse um campo com o
+	// cClassTrib inteiro - campo que nao existe. O parametro ficava vazio e as
+	// posicoes 28 (SAFX3008) e 38 (SAFX3007) saiam em branco em TODA nota,
+	// cancelada ou nao.
+	//
+	// ZZ_SFXCCLT continua valendo como override. Aceita somente nome de campo
+	// que exista no SX3 e pertenca a CJ3 - whitelist pelo dicionario, nao
+	// concatenacao livre (CA2050). Campo com menos de RTC_TAM_CLASTRIB posicoes
+	// e tratado como os tres ultimos digitos e sai concatenado ao CJ3_CST, de
+	// modo que apontar o parametro para CJ3_CCT tambem produza o codigo completo.
+	//
+	// A existencia e verificada por fldInSx3(), e nao por TamSX3(): TamSX3
+	// devolve array de tres elementos tambem para campo inexistente, e o
+	// Empty() do teste anterior nunca dava verdadeiro.
 	cFldCls := Upper(AllTrim(GetNewPar(RTC_PAR_CCLASTR, "")))
 
-	if !Empty(cFldCls) .and. Left(cFldCls,4) == "CJ3_" .and. !Empty(TamSX3(cFldCls))
-		::cFldCls := cFldCls
-	else
-		::cFldCls := ""
+	if Empty(cFldCls) .or. Left(cFldCls,4) != "CJ3_" .or. !::fldInSx3(cFldCls)
+		cFldCls := RTC_FLD_CLS_CCT
+	endIf
+
+	::cFldCls  := ""
+	::lClsFull := .F.
+
+	if ::fldInSx3(cFldCls)
+		::lClsFull := ( TamSX3(cFldCls)[1] >= RTC_TAM_CLASTRIB )
+		// so compoe se o CST tambem estiver no dicionario; campo que ja traz os
+		// seis digitos nao depende dele
+		if ::lClsFull .or. ::fldInSx3(RTC_FLD_CLS_CST)
+			::cFldCls := cFldCls
+		endIf
 	endIf
 
 	// CST do IBS/CBS vindo do XML (SD1). Resolvido uma unica vez por execucao -
@@ -179,6 +216,10 @@ efetivamente apurou. Duas linhas da mesma sigla no mesmo item - uma zerada com
 CST 410 e outra com valor e CST 000 - faziam o MAX eleger '410' por ordem de
 texto, e cstSemBase() zerava um tributo que tinha valor. Ver colApurado().
 
+O cClassTrib do nivel interno nao e uma coluna da CJ3: e a COMPOSICAO de
+CJ3_CST com CJ3_CCT, montada por colClasTrib(), porque o codigo de seis digitos
+nao existe inteiro em nenhum campo do item.
+
 @type   method
 @author Pablo Regis
 @since  23/11/2026
@@ -211,7 +252,7 @@ method qryTribItens(cTipoMov,cDoc,cSer,cCod,cLoja) class DHLSafxRtc
 	endIf
 
 	if ::hasClassTrib()
-		cColCls := " (SELECT MAX(CJ3CLS."+::cFldCls+") FROM "+RetSqlName("CJ3")+" CJ3CLS "+;
+		cColCls := " (SELECT MAX("+::colClasTrib("CJ3CLS")+") FROM "+RetSqlName("CJ3")+" CJ3CLS "+;
 		           "  WHERE CJ3CLS.CJ3_IDF2D = F2D.F2D_ID AND CJ3CLS.D_E_L_E_T_ = ' ') "
 	else
 		cColCls := " ' ' "
@@ -335,6 +376,76 @@ method colApurado(cCond,cColuna) class DHLSafxRtc
 
 return cSql
 
+/*/{Protheus.doc} colClasTrib
+Expressao SQL que monta o cClassTrib de SEIS digitos a partir da CJ3, para ser
+lida dentro do nivel interno de qryTribItens().
+
+A CJ3 nao tem um campo com o codigo completo: os tres primeiros digitos sao o
+CST e ficam em CJ3_CST, e os tres ultimos em CJ3_CCT ("CCT IBS/CBS"). O codigo
+inteiro so existe no cadastro do Configurador (CJ2_CSTCCT), de onde os gatilhos
+da escrituracao alimentam os dois campos do item.
+
+Os dois pedacos saem do MESMO registro da CJ3 de proposito - concatenar
+MAX(CJ3_CST) com MAX(CJ3_CCT) poderia juntar o CST de um registro com o
+complemento de outro quando a linha da F2D tem mais de uma CJ3.
+
+Codigo pela metade nao e cClassTrib valido e seria criticado na importacao,
+entao falta um dos dois pedacos e a expressao devolve branco. O
+NULLIF(RTRIM(..),'') vira nulo tanto no Oracle - onde o RTRIM de brancos ja
+devolve nulo - quanto nos demais bancos, onde devolveria string vazia.
+
+Campo apontado por ZZ_SFXCCLT com RTC_TAM_CLASTRIB posicoes ou mais ja traz o
+codigo completo e sai sozinho, sem concatenacao.
+
+@type   method
+@author Pablo Regis
+@since  30/12/2026
+@param  cAlias, character, alias da CJ3 na subconsulta (default "CJ3CLS")
+@return character, expressao SQL com o cClassTrib
+/*/
+method colClasTrib(cAlias) class DHLSafxRtc
+
+	local cCct := ""
+	local cCst := ""
+
+	default cAlias := "CJ3CLS"
+
+	cCct := cAlias + "." + ::cFldCls
+	cCst := cAlias + "." + RTC_FLD_CLS_CST
+
+	if ::lClsFull
+		return cCct
+	endIf
+
+return " CASE WHEN NULLIF(RTRIM("+cCst+"), '') IS NULL "+;
+       "        OR NULLIF(RTRIM("+cCct+"), '') IS NULL "+;
+       "      THEN ' ' "+;
+       "      ELSE CONCAT(RTRIM("+cCst+"), RTRIM("+cCct+")) END "
+
+/*/{Protheus.doc} fldInSx3
+Indica se um campo existe no dicionario (SX3).
+
+Nao se usa TamSX3() para isso: ela devolve array de tres elementos tambem para
+campo inexistente, de modo que Empty(TamSX3(cCampo)) nunca da verdadeiro e o
+campo errado passaria pela whitelist. GetSx3Cache e a mesma leitura que o
+hasCstXml() ja fazia.
+
+@type   method
+@author Pablo Regis
+@since  30/12/2026
+@param  cField, character, nome do campo (ex.: "CJ3_CCT")
+@return logical, .T. quando o campo existe no SX3
+/*/
+method fldInSx3(cField) class DHLSafxRtc
+
+	default cField := ""
+
+	if Empty(cField)
+		return .F.
+	endIf
+
+return !Empty(GetSx3Cache(AllTrim(cField), "X3_CAMPO"))
+
 /*/{Protheus.doc} colTribSelect
 Lista de colunas de tributo para a clausula SELECT de quem consome a tabela
 derivada. O COALESCE garante zero - e nao nulo - para o item que nao tem
@@ -385,12 +496,18 @@ method hasTribIS() class DHLSafxRtc
 return !Empty(::cTribIS) .and. ::cTribIS != RTC_TRIB_NAOCFG
 
 /*/{Protheus.doc} hasClassTrib
-Indica se o campo da CJ3 com o cClassTrib foi informado e existe no SX3.
+Indica se o cClassTrib tem origem no dicionario desta base.
+
+Verdadeiro no caso normal: os campos CJ3_CST e CJ3_CCT existem e a rotina
+compoe os seis digitos. Falso so quando o dicionario nao tem CJ3_CCT (ou o
+campo apontado por ZZ_SFXCCLT) - ai as posicoes 28 e 38 saem em branco, como
+antes, e o log de abertura registra a ausencia.
 
 @type   method
 @author Pablo Regis
 @since  23/11/2026
-@return logical, .T. quando ZZ_SFXCCLT aponta campo valido da CJ3
+@history 30/12/2026, Pablo Regis, deixou de depender de ZZ_SFXCCLT preenchido
+@return logical, .T. quando ha campo de classificacao tributaria no SX3
 /*/
 method hasClassTrib() class DHLSafxRtc
 return !Empty(::cFldCls)
@@ -556,10 +673,12 @@ method logConfig(cOrigem) class DHLSafxRtc
 		cMsg += " IS=<nao configurado, " + RTC_PAR_TRIB_IS + " vazio - campos de IS saem zerados>"
 	endIf
 
-	if ::hasClassTrib()
+	if ::hasClassTrib() .and. ::lClsFull
 		cMsg += " cClassTrib=" + ::cFldCls
+	elseIf ::hasClassTrib()
+		cMsg += " cClassTrib=" + RTC_FLD_CLS_CST + "+" + ::cFldCls
 	else
-		cMsg += " cClassTrib=<nao configurado, " + RTC_PAR_CCLASTR + " vazio - posicoes 30 e 38 saem em branco>"
+		cMsg += " cClassTrib=<" + RTC_FLD_CLS_CCT + " inexistente no SX3 - posicoes 30 e 38 saem em branco>"
 	endIf
 
 	if ::hasCstXml()

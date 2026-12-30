@@ -25,6 +25,7 @@ Comece pelo grupo **11** e pelo **10a**. Os demais detalham a hipótese que acus
 | **`11c-f2d-por-sigla`** | A F2D da nota agrupada pela sigla resolvida, **sem literal nenhum**. É a tabela que o arquivo deveria refletir | sim |
 | `11d-f2d-sem-filtro` | Se a 11b não achou F2D: procura pelo `IDREL` sem filtro de filial, tabela nem exclusão, e diz qual filtro derrubou | sim |
 | `11e-sd1-ou-sd2` | A nota está gravada na F2D como `SD1` em vez de `SD2`? | sim |
+| **`18-prova-do-cclasstrib`** | `CJ3_CST`, `CJ3_CCT` e o `cClassTrib` composto de 6 dígitos por item — prova da correção de 30/12 (H5) | sim |
 | **`10a-sigla-em-uso`** | Qual sigla a rotina usa de verdade (reproduz o `GetNewPar()`). A coluna `SIGLA_EM_USO` é a resposta | não |
 | **`10b-veredito`** | As 11 hipóteses, uma linha cada, com veredito automático | não |
 | `10c-valor-descartado` | H7 — quanto de tributo a F2D tem que o arquivo não exporta | não |
@@ -167,13 +168,24 @@ CST **620, 800, 810 e 811** (`RTC_CST_OUTRO_GRP`) **não são exportados** por d
 
 ---
 
-### 🟡 H5 — `ZZ_SFXCCLT` vazio → `cClassTrib` em branco
+### ✅ H5 — `cClassTrib` em branco — **CONFIRMADA E CORRIGIDA em 30/12/2026**
 
-Posições 28 (SAFX3008) e 38 (SAFX3007) saem em branco enquanto o parâmetro não apontar o campo da CJ3 que guarda o `cClassTrib`. O fonte só aceita nome que comece por `CJ3_` e exista no SX3 (whitelist pelo dicionário, CA2050) — [DHLSafxRtc.prw:104-110](../__Pablo%20Regis/Mastersaf_DW_v3/fontes/DHLSafxRtc.prw#L104-L110).
+Posições 28 (SAFX3008) e 38 (SAFX3007) saíam em branco em **toda** nota, cancelada ou não. A causa não era parametrização esquecida: **o campo que o parâmetro `ZZ_SFXCCLT` pedia não existe.**
 
-**É parametrização, não defeito** — mas é crítica certa na importação (913268 e equivalente no item), e sem `cClassTrib` **a 3008 não escritura**.
+O `cClassTrib` tem **seis dígitos** e a CJ3 o guarda em **dois campos**:
 
-**Confirmar:** `07a` e `07b` levantam os candidatos; `10b` (H9) dá o veredito.
+| Campo | Conteúdo | Tipo |
+|---|---|---|
+| `CJ3_CST` | os **3 primeiros** dígitos — que são o próprio CST | C(3) |
+| `CJ3_CCT` | "CCT IBS/CBS", os **3 últimos** dígitos | C(3) |
+
+O código inteiro só existe no cadastro do Configurador (`CJ2_CSTCCT`, FISA170); os gatilhos da escrituração o quebram nos dois campos do item. Como nenhum campo da CJ3 tem os seis, o parâmetro nunca foi preenchido, `hasClassTrib()` devolvia `.F.` e a coluna `CLSTRIB` da tabela derivada saía com `' '` — em 100% dos documentos, independentemente de cancelamento, CST, filial ou sigla de tributo.
+
+**Correção:** `DHLSafxRtc` passou a **compor** os seis dígitos (`colClasTrib()`), com os dois pedaços vindos do **mesmo** registro da CJ3. `ZZ_SFXCCLT` continua valendo como *override*: campo com 6 posições ou mais sai sozinho; com menos, é tratado como os três últimos e concatenado ao `CJ3_CST`.
+
+> No **cabeçalho** (3007 posição 38) o preenchimento ainda depende da concordância entre os itens, pela mesma regra do CST em `totRtc()`: itens com classificações diferentes deixam o campo em branco de propósito, porque a informação correta é a do item (3008 posição 28).
+
+**Conferir:** `18-prova-do-cclasstrib` (traz `CST_CJ3`, `CCT_CJ3` e o código composto por item) e o log de abertura, que agora imprime `cClassTrib=CJ3_CST+CJ3_CCT`.
 
 ---
 

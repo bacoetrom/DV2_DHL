@@ -35,12 +35,30 @@
 #define RTC_COL_VLR_IS    "RTCVLRIS"
 #define RTC_COL_CST_IS    "RTCCSTIS"
 
-// Classificacao tributaria (cClassTrib) - campo da CJ3 definido em ZZ_SFXCCLT.
+// Classificacao tributaria (cClassTrib) da CJ3.
 // Duas colunas, e nao uma: o leiaute oficial pede o cClassTrib do IBS/CBS
 // (SAFX3007 posicao 38, SAFX3008 posicao 28) separado do cClassTrib do
 // Imposto Seletivo (SAFX3007 posicao 30, SAFX3008 posicao 20).
 #define RTC_COL_CLS_IC    "RTCCLSIC"
 #define RTC_COL_CLS_IS    "RTCCLSIS"
+
+// Campos da CJ3 que COMPOEM o cClassTrib. O codigo de classificacao tributaria
+// da NT 2025.002 tem SEIS digitos, e os tres primeiros sao o proprio CST
+// (cClassTrib 000001 -> CST 000). A CJ3 nao guarda os seis juntos: o
+// Configurador grava o codigo completo no cadastro (CJ2_CSTCCT) e os gatilhos
+// da escrituracao do item o quebram em CJ3_CST (os tres primeiros) e CJ3_CCT
+// ("CCT IBS/CBS", os tres ultimos).
+//
+// Era dai que vinha a posicao 28 / 38 em branco em TODA nota, cancelada ou nao:
+// ZZ_SFXCCLT pedia "o campo da CJ3 que guarda o cClassTrib", campo que nao
+// existe, entao o parametro ficava vazio e a coluna saia com branco.
+#define RTC_FLD_CLS_CST   "CJ3_CST"
+#define RTC_FLD_CLS_CCT   "CJ3_CCT"
+
+// Tamanho do cClassTrib completo. Campo apontado por ZZ_SFXCCLT com tamanho
+// MENOR que este e tratado como os tres ultimos digitos e sai concatenado ao
+// CJ3_CST - assim apontar o parametro para CJ3_CCT tambem produz os seis.
+#define RTC_TAM_CLASTRIB  6
 
 // ---------------------------------------------------------------------------
 // Colunas auxiliares do cursor de itens do SAFX3007MSDW (nao vem da F2D).
@@ -128,6 +146,10 @@
 #define RTC_PAR_TRIB_CB   "ZZ_TRIBCBS"
 #define RTC_DEF_TRIB_CB   "CBSFED"
 #define RTC_PAR_TRIB_IS   "ZZ_TRIBSEL"
+
+// Campo da CJ3 com a classificacao tributaria. NAO precisa ser preenchido: o
+// default e a composicao RTC_FLD_CLS_CST + RTC_FLD_CLS_CCT. Serve de override
+// para base em que exista campo proprio com o codigo completo.
 #define RTC_PAR_CCLASTR   "ZZ_SFXCCLT"
 
 // Composicao do valor total da nota com IBS/CBS/IS (SAFX3007 posicao 130).

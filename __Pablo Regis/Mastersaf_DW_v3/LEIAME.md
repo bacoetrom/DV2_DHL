@@ -53,7 +53,7 @@ seja pequena: os três `.ch` mudaram e são incluídos por todos.
 
 | Parâmetro | Situação | Conteúdo |
 |---|---|---|
-| `ZZ_SFXCCLT` | **Precisa ser preenchido** | Nome do campo da CJ3 que guarda o `cClassTrib` (`CJ3_...`). Enquanto estiver vazio, as posições 28 (SAFX3008) e 38 (SAFX3007) continuam saindo com `@` — **isso é parametrização, não código** |
+| `ZZ_SFXCCLT` | **Não precisa mais ser preenchido** (30/12/2026) | Era para receber "o campo da CJ3 que guarda o `cClassTrib`" — campo que **não existe**: a CJ3 grava os três primeiros dígitos (que são o CST) em `CJ3_CST` e os três últimos em `CJ3_CCT`, e o código completo só existe no cadastro (`CJ2_CSTCCT`). O `DHLSafxRtc` passou a **compor os seis dígitos** a partir dos dois campos. O parâmetro continua valendo como *override*: campo com 6 posições ou mais sai sozinho; com menos, é tratado como os três últimos dígitos e concatenado ao `CJ3_CST` |
 | `ZZ_SFX3TOT` | **Novo, opcional** | Composição da posição 130. `"1"` (default, comportamento atual) soma IBS+CBS+IS ao `F3_VALCONT`; `"2"` exporta o `F3_VALCONT` sem somar, para quando o valor contábil já contiver os tributos. Sem criar o parâmetro, vale `"1"` |
 | `ZZ_TRIBSUF` / `ZZ_TRIBSMU` / `ZZ_TRIBCBS` | Conferir | Devem conter a **sigla** do tributo (`IBSEST`, `IBSMUN`, `CBSFED`), não o código da regra de cálculo |
 | `ZZ_TRIBSEL` | Sem definição | Imposto Seletivo; vazio mantém os campos de IS zerados |
@@ -77,7 +77,7 @@ compilam e rodam normalmente — apenas sem o fallback, exatamente como o
 |---|---|---|
 | 3008 — 17 `COD_UND_PADRAO` | `B1_UM` sempre (UN) | Mesma regra da SAFX08: `B1_SEGUM` quando `A5_UMNFE`/`A7_UMNFE` = `2`, senão `D1_UM`/`D2_UM` (CA); `B1_UM` nas entradas sem formulário próprio |
 | 3008 — 27 / 3007 — 37 `CST_IBS_CBS` | `@` no item, CST da maioria no cabeçalho | CST acordado entre as siglas, com fallback pelo XML; divergência entre itens deixa o cabeçalho em branco e o item vai para o log |
-| 3008 — 28 / 3007 — 38 `CCLASS_IBS_CBS` | `@` | Depende de `ZZ_SFXCCLT` (ver §2) |
+| 3008 — 28 / 3007 — 38 `CCLASS_IBS_CBS` | `@` | Código de 6 dígitos composto de `CJ3_CST` + `CJ3_CCT` (30/12/2026). No 3007 só sai preenchido quando todos os itens concordam — divergindo, fica em branco, pela mesma regra do CST |
 | 3008 — 29 / 3007 — 39 e 109 `BC_IBS_CBS` | Base dobrada no item tributado e igual ao valor dos produtos nos imunes | Base não é mais somada dentro do item e é zerada no CST 400/410/820 |
 | 3008 — 31, 32, 38, 39, 107, 108 | Valor da F2D | Zerados quando o CST dispensa IBS/CBS |
 | 3007 — 107 / 3008 — 104 `CHAVE_DFE_REF` | `@` | Chave resolvida pelo documento de origem da SFT (`FT_NFORI`/`FT_SERORI`) |
@@ -90,7 +90,7 @@ compilam e rodam normalmente — apenas sem o fallback, exatamente como o
 | 3008 item 01, campo 29 | `38546` | `19273` |
 | 3008 itens 02–06, campo 29 | valor dos produtos | `0` |
 | 3007 campos 39 e 109 | `404938` | `19273` |
-| 3008 item 01, campos 27 e 28 | `@` / `@` | `000` / `000001` (o 28 depende de `ZZ_SFXCCLT`) |
+| 3008 item 01, campos 27 e 28 | `@` / `@` | `000` / `000001` (o 28 agora vem de `CJ3_CST` + `CJ3_CCT`) |
 | 3007 campos 37 e 38 | `410` / `@` | em branco no 37 (os itens divergem: 000 e 410) e `000001` no 38 |
 | 3007 campo 107 | `@` | `35190602836056008433551020000004191100116788` |
 | 3008 itens 01–03, campo 17 | `UN` | `CA` |
@@ -137,8 +137,11 @@ possa multiplicar a linha do item e dobrar o arquivo.
   valor contábil deveria incluir `vOutro`; se passar a incluir, trocar
   `ZZ_SFX3TOT` para `"2"` **no mesmo dia**, senão a posição 130 conta os
   tributos duas vezes.
-- **`ZZ_SFXCCLT`** — enquanto não for preenchido, as posições 28 e 38 saem com
-  `@` e serão criticadas na importação (críticas 913268 e equivalente no item).
+- ~~**`ZZ_SFXCCLT`**~~ — **resolvido em 30/12/2026.** O `cClassTrib` não depende
+  mais do parâmetro: a CJ3 guarda o código em dois campos (`CJ3_CST`, os três
+  primeiros dígitos, e `CJ3_CCT`, os três últimos) e o `DHLSafxRtc` compõe os
+  seis. Só volta a sair em branco se `CJ3_CCT` não existir no SX3 desta base —
+  o log de abertura avisa.
 - **Blocos sem origem na F2D** — tributação regular, crédito presumido,
   monofasia, compras governamentais, estorno, antecipação, cashback e ALC/ZFM
   continuam zerados, como registrado em
